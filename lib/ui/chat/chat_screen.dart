@@ -10,6 +10,8 @@ import '../../models/session.dart';
 import '../../services/hermes_gateway_service.dart';
 import '../settings/model_picker_sheet.dart';
 import '../sessions/session_drawer.dart';
+import 'chat_conversation_layout.dart';
+import 'chat_stream_buffer.dart';
 import 'chat_input_bar.dart';
 import 'thinking_bubble.dart';
 import 'tool_card.dart';
@@ -36,18 +38,67 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final List<ChatMessage> _messages = [];
-  final ScrollController _scrollController = ScrollController();
+  final _localDelivery = <String, List<ChatMessage>>{};
+  bool _recoverAfterDisconnect = false;
+  final ScrollController _scrollController = ScrollController(keepScrollOffset: false);
   final HermesStorage _storage = HermesStorage();
+
+  late String _storageScope = _currentGatewayScope;
+
+  String get _currentGatewayScope => gatewayStorageScope(
+        widget.gatewayService.serverUrl, widget.gatewayService.token);
+
+  void _resetForGatewayChange() {
+    final newScope = _currentGatewayScope;
+    if (_storageScope == newScope || !mounted) return;
+    _streamBuffer.clear();
+    setState(() {
+      _storageScope = newScope;
+      _historyRequest++;
+      _activeSession = null;
+      _openTabs.clear();
+      _messages.clear();
+      _localDelivery.clear();
+      _recoverAfterDisconnect = false;
+      _readingPositions.clear();
+      _loadedDrafts.clear();
+      _drafts.clear();
+      _draftAttachments.clear();
+      _draftWrites.clear();
+      _replyQuotes.clear();
+      _imageAttachmentBytes.clear();
+      _approvals.clear();
+      _receivedApprovalIds.clear();
+      _activeTasks.clear();
+      _taskHistory.clear();
+      _currentModel = '';
+      _loadingHistory = true;
+      _loadHistoryError = null;
+      _historyOffset = 0;
+      _hasOlder = false;
+      _followLatest = true;
+    });
+  }
 
   HermesSession? _activeSession;
   final List<HermesSession> _openTabs = [];
   bool _tabStripEnabled = true;
+  bool _showHistoryPanel = true;
   ConnectionStatus _connectionStatus = ConnectionStatus.disconnected;
   bool _loadingHistory = false;
   String? _loadHistoryError;
   bool _loadingOlder = false;
   bool _hasOlder = false;
   bool _followLatest = true;
+  int _historyRequest = 0;
+  int _historyOffset = 0;
+  bool _refreshWhenFollowing = false;
+  final _readingPositions = <String, ({
+    double offset,
+    List<ChatMessage> messages,
+    int historyOffset,
+    bool hasOlder,
+  })>{};
 
   String _currentModel = '';
   final List<Map<String, dynamic>> _approvals = [];
@@ -63,10 +114,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final Map<String, String> _replyQuotes = {};
   final Map<String, Uint8List> _imageAttachmentBytes = {};
 
-  // 流式输出帧率节流缓冲器 (24ms 合并刷新，保障 60fps 滑动与防发热)
-  String _pendingThoughtChunk = '';
-  String _pendingContentChunk = '';
-  Timer? _streamFlushTimer;
+  late final _streamBuffer = ChatStreamBuffer(_applyStreamChunks);
 
   StreamSubscription? _statusSub;
   StreamSubscription? _streamSub;
@@ -84,8 +132,25 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _initConnectionAndSession() {
-    _statusSub = widget.gatewayService.statusStream.listen((s) {
-      if (mounted) setState(() => _connectionStatus = s);
+    _statusSub = widget.gatewayService.statusStream.listen((status) {
+      if (!mounted) return;
+      if (status == ConnectionStatus.reconnecting) _streamBuffer.flush();
+      setState(() {
+        _connectionStatus = status;
+        if (status == ConnectionStatus.reconnecting) {
+          _recoverAfterDisconnect = true;
+          for (final message in _messages.where((message) => message.isStreaming)) {
+            message.isStreaming = false;
+          }
+          _messages.removeWhere((message) => message.role == MessageRole.assistant &&
+              message.content.isEmpty && message.thinking.isEmpty && message.toolCalls.isEmpty);
+        }
+      });
+      final session = _activeSession;
+      if (_recoverAfterDisconnect && status == ConnectionStatus.connected && session != null) {
+        _recoverAfterDisconnect = false;
+        unawaited(_loadSessionHistory(session.id));
+      }
     });
 
     _streamSub = widget.gatewayService.streamEvents.listen(_handleStreamEvent);
@@ -110,7 +175,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
-    _streamFlushTimer?.cancel();
+    _streamBuffer.clear();
     _statusSub?.cancel();
     _streamSub?.cancel();
     _scrollController.dispose();
@@ -121,9 +186,10 @@ class _ChatScreenState extends State<ChatScreen> {
   // 模型与节点切换
   // ==========================================
   Future<void> _loadCurrentModel() async {
+    final scope = _storageScope;
     try {
       final info = await widget.gatewayService.getModelInfo();
-      if (!mounted) return;
+      if (!mounted || scope != _storageScope) return;
       setState(() {
         _currentModel = [
           info['provider']?.toString(),
@@ -167,9 +233,12 @@ class _ChatScreenState extends State<ChatScreen> {
   // 会话与草稿管理
   // ==========================================
   Future<void> _loadOrRestoreSession() async {
+    _resetForGatewayChange();
+    final scope = _storageScope;
     try {
       final sessions = await widget.gatewayService.getSessions();
-      final savedTabIds = await _storage.getOpenTabSessionIds();
+      final savedTabIds = await _storage.getOpenTabSessionIds(scope);
+      if (!mounted || scope != _storageScope) return;
 
       if (savedTabIds.isNotEmpty && sessions.isNotEmpty) {
         _openTabs.clear();
@@ -183,12 +252,9 @@ class _ChatScreenState extends State<ChatScreen> {
         }
       }
 
-      if (_openTabs.isEmpty && sessions.isNotEmpty) {
-        _openTabs.addAll(sessions.take(4));
-      }
-
       if (sessions.isNotEmpty) {
-        final lastId = await _storage.getLastSessionId();
+        final lastId = await _storage.getLastSessionId(scope);
+        if (!mounted || scope != _storageScope) return;
         final match = sessions.firstWhere((s) => s.id == lastId,
             orElse: () => _openTabs.isNotEmpty ? _openTabs.first : sessions.first);
         if (!_openTabs.any((t) => t.id == match.id)) {
@@ -199,6 +265,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _createNewSession();
       }
     } catch (_) {
+      if (!mounted || scope != _storageScope) return;
       final fallback = HermesSession(id: 'default', title: '主指令会话', updatedAt: DateTime.now());
       _openTabs.clear();
       _openTabs.add(fallback);
@@ -207,31 +274,66 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _switchSession(HermesSession session) {
-    _streamFlushTimer?.cancel();
-    _streamFlushTimer = null;
-    _pendingThoughtChunk = '';
-    _pendingContentChunk = '';
+    final previousId = _activeSession?.id;
+    if (previousId != null && previousId != session.id) {
+      if (!_followLatest && _scrollController.hasClients) {
+        _readingPositions[previousId] = (
+          offset: _scrollController.offset,
+          messages: List.of(_messages),
+          historyOffset: _historyOffset,
+          hasOlder: _hasOlder,
+        );
+      } else {
+        _readingPositions.remove(previousId);
+      }
+    }
+    final reading = _readingPositions.remove(session.id);
+    _streamBuffer.clear();
     setState(() {
       _activeSession = session;
       if (!_openTabs.any((t) => t.id == session.id)) {
         _openTabs.add(session);
       }
       _messages.clear();
+      if (reading != null) _messages.addAll(reading.messages);
       _approvals.clear();
       _loadHistoryError = null;
-      _hasOlder = false;
-      _followLatest = true;
+      _loadingHistory = reading == null;
+      _loadingOlder = false;
+      _historyOffset = reading?.historyOffset ?? 0;
+      _hasOlder = reading?.hasOlder ?? false;
+      _followLatest = reading == null;
+      _refreshWhenFollowing = false;
     });
 
-    _storage.saveLastSessionId(session.id);
-    _storage.saveOpenTabSessionIds(_openTabs.map((t) => t.id).toList());
+    if (reading != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            _activeSession?.id != session.id ||
+            _followLatest ||
+            !_scrollController.hasClients) return;
+        final position = _scrollController.position;
+        position.jumpTo(reading.offset
+            .clamp(
+              position.minScrollExtent,
+              position.maxScrollExtent,
+            )
+            .toDouble());
+      });
+    }
+
+    _storage.saveLastSessionId(_storageScope, session.id);
+    _storage.saveOpenTabSessionIds(_storageScope, _openTabs.map((t) => t.id).toList());
     widget.gatewayService.connectWebSocket(session.id);
     _loadSessionHistory(session.id);
 
     // 加载会话草稿
     if (!_loadedDrafts.contains(session.id)) {
-      _storage.loadDraft(session.id).then((draft) {
-        if (mounted && _activeSession?.id == session.id) {
+      final scope = _storageScope;
+      _storage.loadDraft(scope, session.id).then((draft) {
+        if (mounted && scope == _storageScope &&
+            _activeSession?.id == session.id &&
+            !_loadedDrafts.contains(session.id)) {
           setState(() {
             _loadedDrafts.add(session.id);
             if (draft != null && draft.isNotEmpty) {
@@ -253,7 +355,8 @@ class _ChatScreenState extends State<ChatScreen> {
           _createNewSession();
         }
       }
-      _storage.saveOpenTabSessionIds(_openTabs.map((t) => t.id).toList());
+      _readingPositions.remove(session.id);
+      _storage.saveOpenTabSessionIds(_storageScope, _openTabs.map((t) => t.id).toList());
     });
   }
 
@@ -432,6 +535,12 @@ class _ChatScreenState extends State<ChatScreen> {
     if (confirmed == true && mounted) {
       setState(() {
         _messages.clear();
+        _historyRequest++;
+        _historyOffset = 0;
+        _hasOlder = false;
+        _loadingOlder = false;
+        _followLatest = true;
+        _refreshWhenFollowing = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -459,108 +568,160 @@ class _ChatScreenState extends State<ChatScreen> {
   // ==========================================
   // 历史消息与翻页 (支持本地秒开缓存 Stale-While-Revalidate)
   // ==========================================
-  Future<void> _loadSessionHistory(String sessionId) async {
-    _loadPendingApprovals();
+  List<ChatMessage> _parseHistory(List<Map<String, dynamic>> rows) {
+    final messages = <ChatMessage>[];
+    for (final row in rows) {
+      final message = ChatMessage.fromRawMap(row);
+      if (message.role == MessageRole.system &&
+          message.content.trim().isEmpty) {
+        continue;
+      }
 
-    // 1. 优先读取本地秒开缓存，实现切换会话 0ms 瞬时展现
-    final cached = await _storage.getCachedSessionMessages(sessionId);
-    if (!mounted || _activeSession?.id != sessionId) return;
-    if (cached.isNotEmpty) {
-      setState(() {
-        _messages.clear();
-        _messages.addAll(cached);
-        _loadingHistory = false;
-        _loadHistoryError = null;
-      });
-      _scrollToBottom(force: true);
-    } else {
-      setState(() {
-        _loadingHistory = true;
-        _loadHistoryError = null;
-      });
-    }
-
-    // 2. 后台拉取网关最新全量消息并无感刷新与持久化缓存
-    try {
-      final rawMessages = await widget.gatewayService.getSessionMessages(sessionId);
-      if (!mounted || _activeSession?.id != sessionId) return;
-
-      final List<ChatMessage> parsedList = [];
-      for (final m in rawMessages) {
-        final msg = ChatMessage.fromRawMap(m);
-
-        if (msg.role == MessageRole.system && msg.content.trim().isEmpty) {
+      if (row['role'] == 'tool' &&
+          messages.isNotEmpty &&
+          messages.last.role == MessageRole.assistant) {
+        final toolId = row['tool_call_id']?.toString();
+        final calls = messages.last.toolCalls;
+        final index = calls.indexWhere((tool) => tool.id == toolId);
+        if (index != -1) {
+          calls[index] = calls[index].copyWith(
+            result: row['content']?.toString() ?? '',
+            isRunning: false,
+            hasFailed: row['is_error'] == true || calls[index].hasFailed,
+          );
           continue;
         }
-
-        if (m['role'] == 'tool' && parsedList.isNotEmpty && parsedList.last.role == MessageRole.assistant) {
-          final toolCallId = m['tool_call_id']?.toString();
-          final lastMsg = parsedList.last;
-          if (toolCallId != null && toolCallId.isNotEmpty) {
-            final idx = lastMsg.toolCalls.indexWhere((t) => t.id == toolCallId);
-            if (idx != -1) {
-              lastMsg.toolCalls[idx] = lastMsg.toolCalls[idx].copyWith(
-                result: m['content']?.toString() ?? '',
-                isRunning: false,
-              );
-              continue;
-            }
-          }
-        }
-
-        parsedList.add(msg);
       }
+      messages.add(message);
+    }
+    return messages;
+  }
 
-      setState(() {
-        _messages.clear();
-        _messages.addAll(parsedList);
-        _loadingHistory = false;
-        _loadHistoryError = null;
-        _hasOlder = rawMessages.length >= 100;
-      });
+  bool _isCurrentHistory(String sessionId, int request) =>
+      mounted && _activeSession?.id == sessionId && _historyRequest == request;
 
-      _storage.saveCachedSessionMessages(sessionId, parsedList).catchError((_) {});
-      _scrollToBottom(force: true);
-    } catch (e) {
-      if (mounted) {
+  bool _needsDeliveryAttention(ChatMessage message) =>
+      message.delivery == ChatDelivery.notSent ||
+      message.delivery == ChatDelivery.unconfirmed ||
+      message.delivery == ChatDelivery.sending;
+
+  bool _confirmedInHistory(ChatMessage message, List<ChatMessage> history) {
+    final sentAt = message.createdAt;
+    if (sentAt == null || message.content.isEmpty) return false;
+    return history.where((server) =>
+        server.role == MessageRole.user &&
+        server.content == message.content &&
+        server.createdAt != null &&
+        server.createdAt!.difference(sentAt).abs() <= const Duration(seconds: 30)
+    ).length == 1;
+  }
+
+  Future<bool> _loadSessionHistory(String sessionId) async {
+    final request = ++_historyRequest;
+    _loadPendingApprovals();
+
+    if (_messages.isEmpty) {
+      final cached = await _storage.getCachedSessionMessages(_storageScope, sessionId);
+      if (!_isCurrentHistory(sessionId, request)) return false;
+      if (cached.isNotEmpty && _messages.isEmpty) {
         setState(() {
-          _loadingHistory = false;
-          // 若已有本地缓存则保留展示，仅在无缓存时展示错误页
-          if (_messages.isEmpty) {
-            _loadHistoryError = "获取历史失败: $e";
+          _messages.addAll(cached);
+          final local = _localDelivery.putIfAbsent(sessionId, () => []);
+          for (final message in cached.where(_needsDeliveryAttention)) {
+            if (!local.any((known) => known.id == message.id)) local.add(message);
           }
+          _loadingHistory = false;
+          _loadHistoryError = null;
+        });
+      } else if (_messages.isEmpty) {
+        setState(() {
+          _loadingHistory = true;
+          _loadHistoryError = null;
         });
       }
+    }
+
+    final lastMessage = _messages.lastOrNull;
+    final wasStreaming = _isCurrentlyStreaming;
+    try {
+      final rows = await widget.gatewayService.getSessionMessages(sessionId);
+      if (!_isCurrentHistory(sessionId, request)) return false;
+
+      final hasLiveEdits = wasStreaming || _isCurrentlyStreaming ||
+          !identical(lastMessage, _messages.lastOrNull);
+      if (!_followLatest || (hasLiveEdits && _historyOffset > 0)) {
+        setState(() {
+          _loadingHistory = false;
+          _refreshWhenFollowing = !_followLatest;
+        });
+        return true;
+      }
+
+      final messages = _parseHistory(rows);
+      final local = _localDelivery[sessionId];
+      local?.removeWhere((message) =>
+          message.delivery == ChatDelivery.unconfirmed &&
+          _confirmedInHistory(message, messages));
+      messages.addAll(local?.where(_needsDeliveryAttention) ?? const []);
+      if (hasLiveEdits) {
+        messages.addAll(_messages.where((message) => message.isStreaming));
+      }
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(messages);
+        _loadingOlder = false;
+        _loadingHistory = false;
+        _loadHistoryError = null;
+        _historyOffset = rows.length;
+        _hasOlder = rows.length >= 100;
+      });
+      unawaited(_storage
+          .saveCachedSessionMessages(_storageScope, sessionId, messages)
+          .catchError((_) {}));
+      _scrollToBottom();
+      return true;
+    } catch (e) {
+      if (!_isCurrentHistory(sessionId, request)) return false;
+      setState(() {
+        _loadingHistory = false;
+        if (_messages.isEmpty) _loadHistoryError = '获取历史失败: $e';
+      });
+      return false;
     }
   }
 
   Future<void> _loadOlder() async {
     final session = _activeSession;
-    if (session == null || _loadingOlder || !_hasOlder || _messages.isEmpty) return;
+    if (session == null || _loadingOlder || !_hasOlder || _messages.isEmpty) {
+      return;
+    }
 
+    final request = _historyRequest;
     setState(() => _loadingOlder = true);
     try {
-      final rawMessages = await widget.gatewayService.getSessionMessages(
+      final rows = await widget.gatewayService.getSessionMessages(
         session.id,
-        offset: _messages.length,
+        offset: _historyOffset,
       );
-
-      if (!mounted || _activeSession?.id != session.id) return;
-
-      final List<ChatMessage> older = [];
-      for (final m in rawMessages) {
-        final msg = ChatMessage.fromRawMap(m);
-        if (msg.role == MessageRole.system && msg.content.trim().isEmpty) continue;
-        older.add(msg);
-      }
-
+      if (!_isCurrentHistory(session.id, request)) return;
+      final messages = _parseHistory(rows);
       setState(() {
-        _messages.insertAll(0, older);
-        _hasOlder = rawMessages.length >= 100;
-        _loadingOlder = false;
+        _messages.insertAll(0, messages);
+        _historyOffset += rows.length;
+        _hasOlder = rows.length >= 100;
       });
     } catch (_) {
-      if (mounted) setState(() => _loadingOlder = false);
+      if (mounted && _isCurrentHistory(session.id, request)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('加载更早的消息失败，请重试')),
+        );
+      }
+    } finally {
+      if (_isCurrentHistory(session.id, request)) {
+        setState(() => _loadingOlder = false);
+        _refreshAtLatestIfNeeded();
+      }
     }
   }
 
@@ -880,10 +1041,11 @@ class _ChatScreenState extends State<ChatScreen> {
   // ==========================================
   Future<void> _loadPendingApprovals() async {
     final id = _activeSession?.id;
+    final scope = _storageScope;
     if (id == null || !widget.gatewayService.supportsJsonRpc) return;
     try {
       final items = await widget.gatewayService.getPendingApprovals(id);
-      if (mounted && _activeSession?.id == id) {
+      if (mounted && scope == _storageScope && _activeSession?.id == id) {
         setState(() {
           _approvals.clear();
           _approvals.addAll(items);
@@ -922,7 +1084,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _handleStreamEvent(Map<String, dynamic> event) {
     final type = event['type']?.toString();
-    if (!mounted) return;
+    final sessionId = event['chat_session_id'];
+    if (!mounted || (sessionId != null && sessionId != _activeSession?.id)) return;
 
     // 1. 处理恢复快照 (后台任务运行感知)
     if (type == 'resume_snapshot') {
@@ -951,7 +1114,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
           // 若历史记录未挂起流式占位，新增占位以便增量流式呈现
           if (_messages.isEmpty || !_messages.last.isStreaming) {
-            _messages.add(ChatMessage.assistant(isStreaming: true));
+            _messages.add(ChatMessage.assistant()
+              ..content = inflight['assistant']?.toString() ?? '');
           }
         });
       }
@@ -1062,19 +1226,12 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
-    // 6. 思考与正文增量 Token 走 24ms 帧率缓冲池，避免高频单字符触发全页重排掉帧
-    if (type == 'thought' || type == 'thinking') {
-      _pendingThoughtChunk += event['content']?.toString() ?? '';
-      _scheduleStreamFlush();
-      return;
-    } else if (type == 'content' || type == 'chunk') {
-      _pendingContentChunk += event['content']?.toString() ?? '';
-      _scheduleStreamFlush();
+    final isThought = type == 'thought' || type == 'thinking';
+    if (isThought || type == 'content' || type == 'chunk') {
+      _streamBuffer.add(event['content']?.toString() ?? '', isThought: isThought);
       return;
     }
-
-    // 工具事件或结束事件到达前，先立即刷出缓冲区中的文本，严格保证时序
-    _flushPendingStreamChunks();
+    _streamBuffer.flush();
 
     setState(() {
       ChatMessage? currentAssistant;
@@ -1121,6 +1278,7 @@ class _ChatScreenState extends State<ChatScreen> {
           currentAssistant.toolCalls[idx] = currentAssistant.toolCalls[idx].copyWith(
             result: result,
             isRunning: false,
+            hasFailed: event['is_error'] == true,
           );
         }
         for (final t in _taskHistory.where((t) => t.id == toolId)) {
@@ -1142,7 +1300,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _recordTurnTokenUsage(event, rawContent, rawThinking);
         final activeId = _activeSession?.id;
         if (activeId != null) {
-          _storage.saveCachedSessionMessages(activeId, _messages).catchError((_) {});
+          _storage.saveCachedSessionMessages(_storageScope, activeId, _messages).catchError((_) {});
         }
       }
     });
@@ -1150,25 +1308,8 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottom();
   }
 
-  void _scheduleStreamFlush() {
-    if (_streamFlushTimer?.isActive ?? false) return;
-    _streamFlushTimer = Timer(const Duration(milliseconds: 24), () {
-      if (!mounted) return;
-      _flushPendingStreamChunks();
-      _scrollToBottom();
-    });
-  }
-
-  void _flushPendingStreamChunks() {
-    _streamFlushTimer?.cancel();
-    _streamFlushTimer = null;
-    if (_pendingThoughtChunk.isEmpty && _pendingContentChunk.isEmpty) return;
-
-    final thought = _pendingThoughtChunk;
-    final content = _pendingContentChunk;
-    _pendingThoughtChunk = '';
-    _pendingContentChunk = '';
-
+  void _applyStreamChunks(String thought, String content) {
+    if (!mounted) return;
     setState(() {
       if (_messages.isNotEmpty &&
           _messages.last.role == MessageRole.assistant &&
@@ -1177,6 +1318,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (content.isNotEmpty) _messages.last.content += content;
       }
     });
+    _scrollToBottom();
   }
 
   // ==========================================
@@ -1194,42 +1336,40 @@ class _ChatScreenState extends State<ChatScreen> {
         _imageAttachmentBytes[file.name] = bytes;
       }
       final encoded = await compute(base64Encode, bytes);
+      final dynamic result;
 
       if (ext == 'pdf') {
-        final result = await widget.gatewayService.attachPdf(
+        result = await widget.gatewayService.attachPdf(
           sessionId: sessionId,
           name: file.name,
           base64: encoded,
         );
-        if (result is Map && result['ref_text'] != null) {
-          refs.add(result['ref_text'].toString());
-        }
       } else if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].contains(ext)) {
-        final result = await widget.gatewayService.attachImage(
+        result = await widget.gatewayService.attachImage(
           sessionId: sessionId,
           name: file.name,
           base64: encoded,
         );
-        if (result is Map && result['ref_text'] != null) {
-          refs.add(result['ref_text'].toString());
-        }
       } else {
         final mime = ext == 'txt' ? 'text/plain' : 'application/octet-stream';
-        final result = await widget.gatewayService.attachFile(
+        result = await widget.gatewayService.attachFile(
           sessionId: sessionId,
           name: file.name,
           dataUrl: 'data:$mime;base64,$encoded',
         );
-        if (result is Map && result['ref_text'] != null) {
-          refs.add(result['ref_text'].toString());
-        }
       }
+      final reference = result is Map ? result['ref_text']?.toString() : null;
+      if (reference == null || reference.trim().isEmpty) {
+        throw StateError('网关未确认附件：${file.name}');
+      }
+      refs.add(reference);
     }
     return refs;
   }
 
   Future<bool> _sendMessageWithAttachments(String text, List<ChatPickedFile> attachments) async {
     final session = _activeSession;
+    final scope = _storageScope;
     if (session == null) return false;
 
     List<String> refs = [];
@@ -1244,7 +1384,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     }
 
-    if (!mounted || _activeSession?.id != session.id) return false;
+    if (!mounted || scope != _storageScope || _activeSession?.id != session.id) return false;
 
     final names = attachments.map((f) => f.name).toList();
     final quote = _replyQuotes[session.id]?.trim();
@@ -1258,35 +1398,83 @@ class _ChatScreenState extends State<ChatScreen> {
       ...refs,
     ].where((part) => part.trim().isNotEmpty).join('\n\n');
 
-    final alreadyRunning = _messages.any((m) => m.isStreaming);
-    final placeholder = alreadyRunning ? null : ChatMessage.assistant(isStreaming: true);
+    final message = ChatMessage.user(visibleText, attachments: names);
+    setState(() => _replyQuotes.remove(session.id));
+    await _submitMessage(session.id, message, outgoingText);
+    return true;
+  }
+
+  Future<void> _retryMessage(ChatMessage message) async {
+    final sessionId = _activeSession?.id;
+    final text = message.retryText;
+    final scope = _storageScope;
+    if (sessionId == null || text == null ||
+        message.delivery != ChatDelivery.notSent ||
+        _connectionStatus != ConnectionStatus.connected) return;
+
+    setState(() => message.delivery = ChatDelivery.sending);
+    final synced = await _loadSessionHistory(sessionId);
+    if (!mounted || scope != _storageScope) return;
+    if (_activeSession?.id != sessionId || !synced ||
+        _connectionStatus != ConnectionStatus.connected) {
+      setState(() => message.delivery = ChatDelivery.notSent);
+      if (_activeSession?.id == sessionId) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('同步失败，消息仍可重试')),
+        );
+      }
+      return;
+    }
+    await _submitMessage(sessionId, message, text);
+  }
+
+  Future<void> _submitMessage(String sessionId, ChatMessage message, String text) async {
+    final scope = _storageScope;
+    final local = _localDelivery.putIfAbsent(sessionId, () => []);
+    final placeholder = _isCurrentlyStreaming
+        ? null
+        : ChatMessage.assistant(createdAt: DateTime.now());
 
     setState(() {
-      _replyQuotes.remove(session.id);
-      _lastSentPromptChars = outgoingText.length;
-      _messages.add(ChatMessage.user(visibleText, attachments: names));
+      message.delivery = ChatDelivery.sending;
+      message.retryText = null;
+      _lastSentPromptChars = text.length;
+      if (!local.contains(message)) local.add(message);
+      if (!_messages.contains(message)) _messages.add(message);
       if (placeholder != null) _messages.add(placeholder);
     });
     _syncOngoingTaskNotification();
-    _storage.saveCachedSessionMessages(session.id, _messages).catchError((_) {});
+    _saveDeliveryCache(scope, sessionId);
 
     try {
-      await widget.gatewayService.sendMessage(sessionId: session.id, text: outgoingText);
-    } catch (e) {
-      if (!mounted || _activeSession?.id != session.id) return false;
-      setState(() {
-        if (placeholder != null) {
-          placeholder.content = '下发指令失败: $e';
-          placeholder.isStreaming = false;
+      await widget.gatewayService.sendMessage(sessionId: sessionId, text: text);
+      message.delivery = ChatDelivery.sent;
+      local.remove(message);
+    } catch (error) {
+      final safe = error is ChatSendException && error.safeToRetry;
+      message.delivery = safe ? ChatDelivery.notSent : ChatDelivery.unconfirmed;
+      message.retryText = safe ? text : null;
+      if (scope == _storageScope && _activeSession?.id == sessionId && placeholder != null) {
+        if (placeholder.content.isEmpty && placeholder.thinking.isEmpty &&
+            placeholder.toolCalls.isEmpty) {
+          _messages.remove(placeholder);
         } else {
-          _messages.add(ChatMessage.assistant(isStreaming: false)..content = '下发指令失败: $e');
+          placeholder.isStreaming = false;
         }
-      });
-      return false;
+      }
     }
 
-    _scrollToBottom(force: true);
-    return true;
+    if (mounted && scope == _storageScope && _activeSession?.id == sessionId) {
+      setState(() {});
+      _syncOngoingTaskNotification();
+      _saveDeliveryCache(scope, sessionId);
+      _scrollToBottom();
+    }
+  }
+
+  void _saveDeliveryCache(String scope, String sessionId) {
+    unawaited(_storage.saveCachedSessionMessages(scope, sessionId, List.of(_messages))
+        .catchError((_) {}));
   }
 
   Future<void> _stopGeneration() async {
@@ -1326,12 +1514,33 @@ class _ChatScreenState extends State<ChatScreen> {
     await _sendMessageWithAttachments(lastUserMsg.content, const []);
   }
 
+  void _setFollowLatest(bool follow) {
+    if (_followLatest == follow) return;
+    setState(() => _followLatest = follow);
+    _refreshAtLatestIfNeeded();
+  }
+
+  void _refreshAtLatestIfNeeded() {
+    final sessionId = _activeSession?.id;
+    if (_followLatest &&
+        _refreshWhenFollowing &&
+        sessionId != null &&
+        !_loadingOlder) {
+      _refreshWhenFollowing = false;
+      unawaited(_loadSessionHistory(sessionId));
+    }
+  }
+
   void _scrollToBottom({bool force = false}) {
     if (!force && !_followLatest) return;
-    if (force && !_followLatest) setState(() => _followLatest = true);
+    if (force && !_followLatest) _setFollowLatest(true);
+    final sessionId = _activeSession?.id;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
+      if (!mounted ||
+          sessionId != _activeSession?.id ||
+          !_followLatest ||
+          !_scrollController.hasClients) return;
       // 列表为 reverse 布局，offset 0 即最新消息，位置精确且不受懒加载高度估算影响
       final position = _scrollController.position;
       if (position.pixels <= position.minScrollExtent) return;
@@ -1345,6 +1554,123 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
     });
+  }
+
+  void _stageCommand(String command) {
+    final sessionId = _activeSession?.id;
+    if (sessionId == null) return;
+    final draft = (_drafts[sessionId] ?? '').trimRight();
+    if (draft.endsWith(command)) return;
+    _saveDraft(sessionId, draft.isEmpty ? command : '$draft\n\n$command');
+    setState(() => _loadedDrafts.add(sessionId));
+  }
+
+  void _saveDraft(String sessionId, String text) {
+    _drafts[sessionId] = text;
+    final previous = _draftWrites[sessionId] ?? Future<void>.value();
+    final scope = _storageScope;
+    _draftWrites[sessionId] = previous
+        .catchError((_) {})
+        .then(
+          (_) => _storage.saveDraft(scope, sessionId, text),
+        )
+        .catchError((_) {});
+  }
+
+  List<PopupMenuEntry<String>> _messageMenu(bool canRegenerate) => [
+        const PopupMenuItem(value: 'quote', child: Text('引用追问')),
+        const PopupMenuItem(value: 'share', child: Text('分享')),
+        if (canRegenerate)
+          const PopupMenuItem(value: 'regenerate', child: Text('重新生成回答')),
+      ];
+
+  Future<void> _handleMessageAction(ChatMessage message, String action) async {
+    if (action == 'quote') {
+      final id = _activeSession?.id;
+      if (id == null) return;
+      final snippet = message.content.trim();
+      HapticFeedback.selectionClick();
+      setState(() {
+        _replyQuotes[id] =
+            snippet.length > 140 ? '${snippet.substring(0, 140)}…' : snippet;
+      });
+    } else if (action == 'share') {
+      try {
+        await const MethodChannel('com.hermes.mobile/files')
+            .invokeMethod<void>('shareText', {'text': message.content});
+      } catch (_) {
+        if (mounted) _copyToClipboard(message.content, '已复制内容至剪贴板');
+      }
+    } else if (action == 'regenerate' &&
+        identical(_messages.lastOrNull, message)) {
+      await _regenerateLastReply();
+    }
+  }
+
+  Future<void> _openMessageMenu(
+    ChatMessage message,
+    Offset location,
+    bool canRegenerate,
+  ) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final anchor = overlay.globalToLocal(location);
+    final sessionId = _activeSession?.id;
+    final action = await showMenu<String>(
+      context: context,
+      items: _messageMenu(canRegenerate),
+      position: RelativeRect.fromSize(anchor & Size.zero, overlay.size),
+    );
+    if (mounted && action != null && sessionId == _activeSession?.id) {
+      await _handleMessageAction(message, action);
+    }
+  }
+
+  Widget _buildMessageActions(ChatMessage message,
+      {required bool canRegenerate}) {
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (message.delivery case final ChatDelivery delivery)
+          Text(
+            switch (delivery) {
+              ChatDelivery.sending => '发送中',
+              ChatDelivery.sent => '已发送',
+              ChatDelivery.notSent => '未送达',
+              ChatDelivery.unconfirmed => '送达待确认',
+            },
+            style: TextStyle(
+              fontSize: 12,
+              color: delivery == ChatDelivery.notSent
+                  ? HermesTheme.danger : HermesTheme.textMuted,
+            ),
+          ),
+        if (message.delivery == ChatDelivery.notSent && message.retryText != null)
+          TextButton(
+            onPressed: _connectionStatus == ConnectionStatus.connected ? () => _retryMessage(message) : null,
+            child: const Text('重试'),
+          ),
+        if (message.timeFormatted case final String time)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: Text(time,
+              style: const TextStyle(fontSize: 12, color: HermesTheme.textDim)),
+          ),
+        if (message.content.trim().isNotEmpty) ...[
+          IconButton(
+            icon: const Icon(Icons.copy_rounded, size: 17),
+            tooltip: '复制消息',
+            onPressed: () => _copyToClipboard(message.content, '已复制消息'),
+          ),
+          PopupMenuButton<String>(
+            tooltip: '消息操作',
+            icon: const Icon(Icons.more_horiz_rounded, size: 20),
+            itemBuilder: (_) => _messageMenu(canRegenerate),
+            onSelected: (action) => _handleMessageAction(message, action),
+          ),
+        ],
+      ],
+    );
   }
 
   void _copyToClipboard(String text, String tip) {
@@ -1383,36 +1709,20 @@ class _ChatScreenState extends State<ChatScreen> {
         break;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: HermesTheme.surfaceLight,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: HermesTheme.borderSubtle, width: 0.6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: dotColor,
-              boxShadow: [
-                BoxShadow(color: dotColor.withOpacity(0.4), blurRadius: 4, spreadRadius: 0.5),
-              ],
-            ),
-          ),
-          const SizedBox(width: 5),
-          Text(
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.circle, size: 7, color: dotColor),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
             statusText,
-            style: const TextStyle(fontSize: 10.5, color: HermesTheme.textMuted, letterSpacing: 0.2),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted),
           ),
-          const SizedBox(width: 2),
-          const Icon(Icons.keyboard_arrow_down_rounded, size: 12, color: HermesTheme.textDim),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1890,7 +2200,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 160),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1921,72 +2231,60 @@ class _ChatScreenState extends State<ChatScreen> {
               style: TextStyle(color: HermesTheme.textDim, fontSize: 12.5),
             ),
             const SizedBox(height: 20),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.55,
-              children: quickCards.map((card) {
-                return InkWell(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    card.onTap();
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: HermesTheme.surfaceElevated,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: HermesTheme.borderSubtle),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: card.color.withOpacity(0.14),
-                                borderRadius: BorderRadius.circular(8),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final twoColumns = constraints.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(200);
+                final cardWidth = twoColumns
+                    ? (constraints.maxWidth - 10) / 2
+                    : constraints.maxWidth;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final card in quickCards)
+                      SizedBox(
+                        width: cardWidth,
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              card.onTap();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(card.icon, size: 20, color: card.color),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    card.title,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    card.subtitle,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: HermesTheme.textMuted,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              child: Icon(card.icon, size: 16, color: card.color),
                             ),
-                            const Spacer(),
-                            const Icon(Icons.arrow_outward_rounded,
-                                size: 13, color: HermesTheme.textDim),
-                          ],
-                        ),
-                        const Spacer(),
-                        Text(
-                          card.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: HermesTheme.textMain,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          card.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            color: HermesTheme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
                 );
-              }).toList(),
+              },
             ),
           ],
         ),
@@ -1994,12 +2292,37 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _buildHistory({bool embedded = false}) => SessionDrawer(
+        gatewayService: widget.gatewayService,
+        activeSessionId: _activeSession?.id,
+        onSelectSession: (session) {
+          if (_activeSession?.id != session.id) _switchSession(session);
+        },
+        onSessionRenamed: _onSessionRenamed,
+        onNewSession: _createNewSession,
+        embedded: embedded,
+      );
+
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: HermesTheme.background,
       appBar: AppBar(
+        toolbarHeight: 62,
+        leading: IconButton(
+          tooltip: '会话历史',
+          icon: const Icon(Icons.history_rounded),
+          onPressed: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            if (wide) {
+              setState(() => _showHistoryPanel = !_showHistoryPanel);
+            } else {
+              _scaffoldKey.currentState?.openDrawer();
+            }
+          },
+        ),
         titleSpacing: 0,
         title: InkWell(
           onTap: _showSessionInfoAndModelSheet,
@@ -2018,7 +2341,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         _activeSession?.title ?? "Hermes Agent",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: HermesTheme.textMain),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -2039,6 +2362,14 @@ class _ChatScreenState extends State<ChatScreen> {
             onPressed: _createNewSession,
           ),
 
+          IconButton(
+            tooltip: '工作区',
+            icon: const Icon(Icons.developer_board_outlined, size: 21),
+            onPressed: _activeSession == null ? null : () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              _scaffoldKey.currentState?.openEndDrawer();
+            },
+          ),
           // 会话与控制菜单
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_horiz_rounded, size: 21, color: HermesTheme.textMain),
@@ -2051,8 +2382,6 @@ class _ChatScreenState extends State<ChatScreen> {
                 _openProjectsKanban();
               } else if (val == 'usage') {
                 _openUsageSpend();
-              } else if (val == 'workspace') {
-                _scaffoldKey.currentState?.openEndDrawer();
               } else if (val == 'model') {
                 _showModelPicker();
               } else if (val == 'rename') {
@@ -2116,17 +2445,6 @@ class _ChatScreenState extends State<ChatScreen> {
                 enabled: false,
                 height: 1,
                 child: Divider(color: HermesTheme.borderSubtle, height: 1),
-              ),
-              PopupMenuItem(
-                value: 'workspace',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.developer_board_rounded, size: 16, color: HermesTheme.accent),
-                    SizedBox(width: 10),
-                    Text('工作区控制台 (终端/文件/工件)', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
-                  ],
-                ),
               ),
               PopupMenuItem(
                 value: 'model',
@@ -2195,26 +2513,19 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(width: 4),
         ],
-        bottom: _tabStripEnabled
+        bottom: _tabStripEnabled && _openTabs.isNotEmpty
             ? PreferredSize(
-                preferredSize: const Size.fromHeight(38),
+                preferredSize: const Size.fromHeight(SessionTabStrip.height),
                 child: SessionTabStrip(
                   tabs: _openTabs,
                   activeSessionId: _activeSession?.id ?? '',
                   onSelectTab: _switchSession,
                   onCloseTab: _closeTab,
-                  onNewTab: _createNewSession,
                 ),
               )
             : null,
       ),
-      drawer: SessionDrawer(
-        gatewayService: widget.gatewayService,
-        activeSessionId: _activeSession?.id,
-        onSelectSession: _switchSession,
-        onSessionRenamed: _onSessionRenamed,
-        onNewSession: _createNewSession,
-      ),
+      drawer: wide ? null : _buildHistory(),
       endDrawer: _activeSession == null
           ? null
           : WorkspaceRailDrawer(
@@ -2223,406 +2534,299 @@ class _ChatScreenState extends State<ChatScreen> {
               messages: _messages,
               onSendCommand: (cmd) => _sendMessageWithAttachments(cmd, const []),
             ),
-      body: Stack(
+      body: Row(
         children: [
-          // 消息流列表
-          Positioned.fill(
-            child: _loadingHistory
-                ? const ChatShimmerSkeleton()
-                : _loadHistoryError != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.wifi_off_rounded, size: 38, color: HermesTheme.danger),
-                            const SizedBox(height: 12),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 24),
-                              child: Text(
-                                _loadHistoryError!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: HermesTheme.textMuted, fontSize: 13),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            OutlinedButton.icon(
-                              onPressed: _activeSession != null ? () => _loadSessionHistory(_activeSession!.id) : null,
-                              icon: const Icon(Icons.refresh_rounded, size: 14),
-                              label: const Text("重新尝试同步", style: TextStyle(fontSize: 12)),
-                            ),
-                          ],
-                        ),
-                      )
-                    : _messages.isEmpty && !_hasOlder
-                        ? _buildEmptyWelcomeState()
-                        : NotificationListener<UserScrollNotification>(
-                            onNotification: (notification) {
-                              // 列表为 reverse 布局：offset 0 即为最新消息所在的底部
-                              final follow = notification.metrics.extentBefore < 120;
-                              if (follow != _followLatest) {
-                                setState(() => _followLatest = follow);
-                              }
-                              return false;
-                            },
-                            child: ListView.builder(
-                              controller: _scrollController,
-                              // 反向布局：打开会话即锚定在最新消息，无需依赖估算高度滚动
-                              reverse: true,
-                              padding: const EdgeInsets.only(
-                                left: 14,
-                                right: 14,
-                                top: 12,
-                                bottom: 150, // 避让输入栏和快捷芯片
-                              ),
-                              itemCount: _messages.length + (_hasOlder ? 1 : 0),
-                              itemBuilder: (context, reversedIndex) {
-                                // reverse 模式下 reversedIndex 0 为最底部（最新），映射回正序索引
-                                final index = _messages.length + (_hasOlder ? 1 : 0) - 1 - reversedIndex;
-                                // 历史翻页头部
-                                if (_hasOlder && index == 0) {
-                                  return Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8),
-                                      child: TextButton.icon(
-                                        onPressed: _loadingOlder ? null : _loadOlder,
-                                        icon: _loadingOlder
-                                            ? const SizedBox(
-                                                width: 14,
-                                                height: 14,
-                                                child: CircularProgressIndicator(strokeWidth: 1.8, color: HermesTheme.primary),
-                                              )
-                                            : const Icon(Icons.history_rounded, size: 16),
-                                        label: Text(
-                                          _loadingOlder ? '正在加载更早记录...' : '加载更早的指令记录',
-                                          style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                final msg = _messages[index - (_hasOlder ? 1 : 0)];
-                                final isUser = msg.role == MessageRole.user;
-
-                                return RepaintBoundary(
-                                  key: ValueKey(msg.id),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 18),
-                                    child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-                                      children: [
-                                        // Assistant 头像
-                                        if (!isUser) ...[
-                                          Container(
-                                            width: 30,
-                                          height: 30,
-                                          margin: const EdgeInsets.only(right: 10, top: 2),
-                                          decoration: BoxDecoration(
-                                            gradient: HermesTheme.assistantBubbleGradient,
-                                            borderRadius: BorderRadius.circular(9),
-                                            border: Border.all(color: HermesTheme.borderSubtle),
-                                          ),
-                                          child: const Icon(Icons.smart_toy_rounded, size: 17, color: HermesTheme.primaryLight),
-                                        ),
-                                      ],
-
-                                      // 气泡主体
-                                      Flexible(
-                                        child: Column(
-                                          crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                                          children: [
-                                            // 思考过程抽屉
-                                            if (!isUser && msg.thinking.isNotEmpty) ...[
-                                              ThinkingBubble(
-                                                thinking: msg.thinking,
-                                                isStreaming: msg.isStreaming,
-                                              ),
-                                              const SizedBox(height: 8),
-                                            ],
-
-                                            // 工具调用卡片
-                                            if (!isUser && msg.toolCalls.isNotEmpty) ...[
-                                              for (final tool in msg.toolCalls) ...[
-                                                ToolCard(toolCall: tool),
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ],
-
-                                            // 气泡卡片
-                                            if (msg.content.isNotEmpty || msg.attachments.isNotEmpty || (msg.isStreaming && !isUser))
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                                decoration: BoxDecoration(
-                                                  gradient: isUser ? HermesTheme.userBubbleGradient : null,
-                                                  color: isUser ? null : HermesTheme.surfaceElevated,
-                                                  borderRadius: BorderRadius.only(
-                                                    topLeft: const Radius.circular(14),
-                                                    topRight: const Radius.circular(14),
-                                                    bottomLeft: Radius.circular(isUser ? 14 : 3),
-                                                    bottomRight: Radius.circular(isUser ? 3 : 14),
-                                                  ),
-                                                  border: isUser
-                                                      ? null
-                                                      : Border.all(color: HermesTheme.borderSubtle, width: 0.8),
-                                                  boxShadow: isUser
-                                                      ? const [HermesTheme.primaryGlow]
-                                                      : const [HermesTheme.elevation1],
-                                                ),
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    // 用户上传的附件胶囊 / 缩略图预览
-                                                    if (isUser && msg.attachments.isNotEmpty)
-                                                      Padding(
-                                                        padding: const EdgeInsets.only(bottom: 8),
-                                                        child: Wrap(
-                                                          spacing: 6,
-                                                          runSpacing: 6,
-                                                          children: msg.attachments.map((name) {
-                                                            final imgBytes = _imageAttachmentBytes[name];
-                                                            if (imgBytes != null) {
-                                                              return GestureDetector(
-                                                                onTap: () => FullScreenImageViewer.show(
-                                                                  context,
-                                                                  title: name,
-                                                                  bytes: imgBytes,
-                                                                ),
-                                                                child: ClipRRect(
-                                                                  borderRadius: BorderRadius.circular(8),
-                                                                  child: Image.memory(
-                                                                    imgBytes,
-                                                                    width: 110,
-                                                                    height: 110,
-                                                                    fit: BoxFit.cover,
-                                                                  ),
-                                                                ),
-                                                              );
-                                                            }
-                                                            return Container(
-                                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                              decoration: BoxDecoration(
-                                                                color: Colors.white.withOpacity(0.15),
-                                                                borderRadius: BorderRadius.circular(8),
-                                                              ),
-                                                              child: Row(
-                                                                mainAxisSize: MainAxisSize.min,
-                                                                children: [
-                                                                  const Icon(Icons.attach_file_rounded, size: 13, color: Colors.white),
-                                                                  const SizedBox(width: 4),
-                                                                  ConstrainedBox(
-                                                                    constraints: const BoxConstraints(maxWidth: 160),
-                                                                    child: Text(
-                                                                      name,
-                                                                      style: const TextStyle(fontSize: 11.5, color: Colors.white),
-                                                                      overflow: TextOverflow.ellipsis,
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            );
-                                                          }).toList(),
-                                                        ),
-                                                      ),
-
-                                                    // 正文内容 (增强代码块一键复制/执行与流式极光指示器)
-                                                    if (isUser)
-                                                      SelectableText(
-                                                        msg.content,
-                                                        style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.45),
-                                                      )
-                                                    else
-                                                      HermesRichMarkdownView(
-                                                        data: msg.content,
-                                                        isStreaming: msg.isStreaming,
-                                                        onRunCommand: (cmd) => _sendMessageWithAttachments(cmd, const []),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ),
-
-                                            // 消息下方操作按钮栏 (时间戳 / 复制 / 引用追问 / 分享 / 重试)
-                                            if (!msg.isStreaming)
-                                              Padding(
-                                                padding: const EdgeInsets.only(top: 4),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Text(
-                                                      msg.timeFormatted,
-                                                      style: const TextStyle(
-                                                        fontSize: 10,
-                                                        color: HermesTheme.textDim,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    IconButton(
-                                                      icon: const Icon(Icons.copy_rounded, size: 14, color: HermesTheme.textDim),
-                                                      tooltip: isUser ? "复制指令" : "复制回答",
-                                                      visualDensity: VisualDensity.compact,
-                                                      onPressed: () {
-                                                        HapticFeedback.lightImpact();
-                                                        _copyToClipboard(
-                                                          msg.content,
-                                                          isUser ? "已复制指令内容" : "已复制回答内容",
-                                                        );
-                                                      },
-                                                    ),
-                                                    if (msg.content.trim().isNotEmpty)
-                                                      IconButton(
-                                                        icon: const Icon(Icons.format_quote_rounded, size: 15, color: HermesTheme.textDim),
-                                                        tooltip: "引用追问",
-                                                        visualDensity: VisualDensity.compact,
-                                                        onPressed: () {
-                                                          final id = _activeSession?.id;
-                                                          if (id == null) return;
-                                                          HapticFeedback.selectionClick();
-                                                          final snippet = msg.content.trim();
-                                                          setState(() {
-                                                            _replyQuotes[id] = snippet.length > 140
-                                                                ? '${snippet.substring(0, 140)}...'
-                                                                : snippet;
-                                                          });
-                                                        },
-                                                      ),
-                                                    if (!isUser) ...[
-                                                      IconButton(
-                                                        icon: const Icon(Icons.share_outlined, size: 14, color: HermesTheme.textDim),
-                                                        tooltip: "系统分享",
-                                                        visualDensity: VisualDensity.compact,
-                                                        onPressed: () async {
-                                                          try {
-                                                            await const MethodChannel('com.hermes.mobile/files')
-                                                                .invokeMethod<void>('shareText', {'text': msg.content});
-                                                          } catch (_) {
-                                                            _copyToClipboard(msg.content, "已复制内容至剪贴板");
-                                                          }
-                                                        },
-                                                      ),
-                                                      if (index == _messages.length - 1 + (_hasOlder ? 1 : 0))
-                                                        IconButton(
-                                                          icon: const Icon(Icons.refresh_rounded, size: 15, color: HermesTheme.textDim),
-                                                          tooltip: "重新生成回答",
-                                                          visualDensity: VisualDensity.compact,
-                                                          onPressed: _regenerateLastReply,
-                                                        ),
-                                                    ],
-                                                  ],
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-
-                                      // User 头像
-                                      if (isUser) ...[
-                                        Container(
-                                          width: 30,
-                                          height: 30,
-                                          margin: const EdgeInsets.only(left: 10, top: 2),
-                                          decoration: BoxDecoration(
-                                            color: HermesTheme.surfaceLight,
-                                            borderRadius: BorderRadius.circular(9),
-                                            border: Border.all(color: HermesTheme.borderSubtle),
-                                          ),
-                                          child: const Icon(Icons.person_rounded, size: 18, color: HermesTheme.textMuted),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              );
-                              },
-                            ),
-                          ),
-          ),
-
-          // 当前窗口后台任务 / 子智能体 / 定时任务活动监视条
-          if (_activeTasks.isNotEmpty)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: _approvals.isNotEmpty ? 130 : 0,
-              child: SafeArea(
-                child: ActiveTasksBanner(
-                  tasks: _activeTasks,
-                  onStopAll: _stopGeneration,
-                  onInspectTask: _showSubagentSwarmInspector,
-                ),
+          if (wide && _showHistoryPanel) ...[
+            SizedBox(width: 292, child: _buildHistory(embedded: true)),
+            const VerticalDivider(width: 1),
+          ],
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: _buildConversation(),
               ),
-            ),
-
-          // 待审批操作浮层 (若有审批请求则置顶展示)
-          if (_approvals.isNotEmpty)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              child: SafeArea(
-                child: Column(
-                  children: _approvals.map((app) => _buildApprovalCard(app)).toList(),
-                ),
-              ),
-            ),
-
-          // 悬浮：返回最新消息 FAB
-          if (!_followLatest)
-            Positioned(
-              right: 16,
-              bottom: 140,
-              child: FloatingActionButton.small(
-                backgroundColor: HermesTheme.surfaceElevated,
-                foregroundColor: HermesTheme.accent,
-                tooltip: "返回最新消息",
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: HermesTheme.borderSubtle),
-                ),
-                onPressed: () => _scrollToBottom(force: true),
-                child: const Icon(Icons.arrow_downward_rounded, size: 18),
-              ),
-            ),
-
-          // 底部输入控制台
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: ChatInputBar(
-              key: ValueKey('chat-input-${_activeSession?.id ?? 'none'}-${_loadedDrafts.contains(_activeSession?.id)}'),
-              isConnected: _connectionStatus == ConnectionStatus.connected,
-              draftReady: _loadedDrafts.contains(_activeSession?.id),
-              draftText: _drafts[_activeSession?.id] ?? '',
-              draftAttachments: _draftAttachments[_activeSession?.id] ?? const [],
-              onDraftTextChanged: (val) {
-                final id = _activeSession?.id;
-                if (id != null) {
-                  _drafts[id] = val;
-                  final prev = _draftWrites[id] ?? Future<void>.value();
-                  _draftWrites[id] = prev.catchError((_) {}).then((_) => _storage.saveDraft(id, val)).catchError((_) {});
-                }
-              },
-              onDraftAttachmentsChanged: (files) {
-                final id = _activeSession?.id;
-                if (id != null) {
-                  _draftAttachments[id] = files;
-                }
-              },
-              onSend: _sendMessageWithAttachments,
-              isStreaming: _isCurrentlyStreaming,
-              onStop: _stopGeneration,
-              onOpenLiveVoice: _openLiveVoice,
-              replyQuote: _replyQuotes[_activeSession?.id],
-              onClearReplyQuote: () {
-                final id = _activeSession?.id;
-                if (id != null) {
-                  setState(() => _replyQuotes.remove(id));
-                }
-              },
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildMessage(BuildContext context, ChatMessage msg,
+      {required bool isLatest}) {
+    final isUser = msg.role == MessageRole.user;
+    final canRegenerate = !isUser && isLatest;
+    return RepaintBoundary(
+      key: ObjectKey(msg),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment:
+              isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+          children: [
+            // Assistant 头像
+            if (!isUser) ...[
+              Container(
+                width: 30,
+                height: 30,
+                margin: const EdgeInsets.only(right: 10, top: 2),
+                decoration: BoxDecoration(
+                  gradient: HermesTheme.assistantBubbleGradient,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: HermesTheme.borderSubtle),
+                ),
+                child: const Icon(Icons.smart_toy_rounded,
+                    size: 17, color: HermesTheme.primaryLight),
+              ),
+            ],
+
+            // 气泡主体
+            Flexible(
+              child: Column(
+                crossAxisAlignment:
+                    isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                children: [
+                  // 气泡卡片
+                  if (msg.content.isNotEmpty ||
+                      msg.attachments.isNotEmpty ||
+                      (msg.isStreaming && !isUser))
+                    GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onLongPressStart:
+                          msg.isStreaming || msg.content.trim().isEmpty
+                              ? null
+                              : (details) => _openMessageMenu(
+                                  msg, details.globalPosition, canRegenerate),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isUser ? 14 : 0,
+                          vertical: 8,
+                        ),
+                        decoration: isUser
+                            ? BoxDecoration(
+                                color: HermesTheme.userMessageBackground,
+                                borderRadius: BorderRadius.circular(16),
+                              )
+                            : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 用户上传的附件胶囊 / 缩略图预览
+                            if (isUser && msg.attachments.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: msg.attachments.map((name) {
+                                    final imgBytes =
+                                        _imageAttachmentBytes[name];
+                                    if (imgBytes != null) {
+                                      return GestureDetector(
+                                        onTap: () => FullScreenImageViewer.show(
+                                          context,
+                                          title: name,
+                                          bytes: imgBytes,
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: Image.memory(
+                                            imgBytes,
+                                            width: 110,
+                                            height: 110,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.15),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.attach_file_rounded,
+                                              size: 13, color: Colors.white),
+                                          const SizedBox(width: 4),
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                                maxWidth: 160),
+                                            child: Text(
+                                              name,
+                                              style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: Colors.white),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+
+                            // 正文内容 (增强代码块一键复制/执行与流式极光指示器)
+                            if (isUser)
+                              SelectableText(
+                                msg.content,
+                                style: const TextStyle(
+                                    color: HermesTheme.textMain,
+                                    fontSize: 15,
+                                    height: 1.55),
+                              )
+                            else
+                              HermesRichMarkdownView(
+                                data: msg.content,
+                                isStreaming: msg.isStreaming,
+                                onStageCommand: _stageCommand,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (!isUser && msg.toolCalls.isNotEmpty)
+                    ToolActivitySummary(calls: msg.toolCalls),
+                  if (!isUser && msg.thinking.isNotEmpty)
+                    ThinkingBubble(
+                      thinking: msg.thinking,
+                      isStreaming: msg.isStreaming,
+                    ),
+                  if (!msg.isStreaming)
+                    _buildMessageActions(msg, canRegenerate: canRegenerate),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessages() {
+    if (_loadingHistory) return const ChatShimmerSkeleton();
+    if (_loadHistoryError case final String error) {
+      final sessionId = _activeSession?.id;
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off_rounded,
+                  size: 36, color: HermesTheme.danger),
+              const SizedBox(height: 12),
+              Text(error, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: sessionId == null
+                    ? null
+                    : () => _loadSessionHistory(sessionId),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('重新尝试同步'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_messages.isEmpty && !_hasOlder) return _buildEmptyWelcomeState();
+    return NotificationListener<UserScrollNotification>(
+      onNotification: (notification) {
+        if (notification.depth == 0 &&
+            notification.metrics.axis == Axis.vertical) {
+          _setFollowLatest(notification.metrics.extentBefore < 120);
+        }
+        return false;
+      },
+      child: ListView.builder(
+        key: ValueKey(_activeSession?.id),
+        controller: _scrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        reverse: true,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        itemCount: _messages.length + (_hasOlder ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == _messages.length) {
+            return Center(
+              child: TextButton.icon(
+                onPressed: _loadingOlder ? null : _loadOlder,
+                icon: _loadingOlder
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.history_rounded, size: 18),
+                label: Text(_loadingOlder ? '正在加载' : '加载更早的消息'),
+              ),
+            );
+          }
+          return _buildMessage(context, _messages[_messages.length - 1 - index],
+              isLatest: index == 0);
+        },
+      ),
+    );
+  }
+
+  Widget _buildConversation() {
+    final sessionId = _activeSession?.id;
+    return ChatConversationLayout(
+      messages: _buildMessages(),
+      activity: _activeTasks.isEmpty && _approvals.isEmpty
+          ? null
+          : SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  ..._approvals.map(_buildApprovalCard),
+                  if (_activeTasks.isNotEmpty)
+                    ActiveTasksBanner(
+                      tasks: _activeTasks,
+                      onStopAll: _stopGeneration,
+                      onInspectTask: _showSubagentSwarmInspector,
+                    ),
+                ],
+              ),
+            ),
+      onJumpToLatest: _followLatest ? null : () => _scrollToBottom(force: true),
+      composer: ChatInputBar(
+        key: ValueKey(
+            'chat-input-${_activeSession?.id ?? 'none'}-${_loadedDrafts.contains(_activeSession?.id)}'),
+        isConnected: _connectionStatus == ConnectionStatus.connected,
+        draftReady: _loadedDrafts.contains(_activeSession?.id),
+        draftText: _drafts[_activeSession?.id] ?? '',
+        draftAttachments: _draftAttachments[_activeSession?.id] ?? const [],
+        onDraftTextChanged: (value) {
+          if (sessionId != null) _saveDraft(sessionId, value);
+        },
+        onDraftAttachmentsChanged: (files) {
+          final id = _activeSession?.id;
+          if (id != null) {
+            _draftAttachments[id] = files;
+          }
+        },
+        onSend: _sendMessageWithAttachments,
+        isStreaming: _isCurrentlyStreaming,
+        onStop: _stopGeneration,
+        onOpenLiveVoice: _openLiveVoice,
+        replyQuote: _replyQuotes[_activeSession?.id],
+        onClearReplyQuote: () {
+          final id = _activeSession?.id;
+          if (id != null) {
+            setState(() => _replyQuotes.remove(id));
+          }
+        },
+      ),
+    );
+  }
+
+
 }

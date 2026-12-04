@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme.dart';
+import '../../models/app_update_manifest.dart';
 
 class AppUpdateScreen extends StatefulWidget {
   const AppUpdateScreen({super.key});
@@ -16,8 +17,9 @@ class AppUpdateScreen extends StatefulWidget {
 class _AppUpdateScreenState extends State<AppUpdateScreen> {
   static const _channel = MethodChannel('com.hermes.mobile/files');
 
-  // 多源候选清单：优先极速镜像源（无缓存即时直连），再回退全球 CDN 与官方源
+  // 同版本时优先使用官方清单。
   static const List<String> _manifestEndpoints = [
+    'https://github.com/xiaoze-hub/hermes-mobile/releases/latest/download/update.json',
     'https://ghfast.top/https://github.com/xiaoze-hub/hermes-mobile/releases/latest/download/update.json',
     'https://gh-proxy.com/https://github.com/xiaoze-hub/hermes-mobile/releases/latest/download/update.json',
     'https://ghproxy.net/https://github.com/xiaoze-hub/hermes-mobile/releases/latest/download/update.json',
@@ -25,7 +27,6 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     'https://fastly.jsdelivr.net/gh/xiaoze-hub/hermes-mobile@main/update.json',
     'https://cdn.jsdelivr.net/gh/xiaoze-hub/hermes-mobile@main/update.json',
     'https://raw.githubusercontent.com/xiaoze-hub/hermes-mobile/main/update.json',
-    'https://github.com/xiaoze-hub/hermes-mobile/releases/latest/download/update.json',
   ];
 
   final Dio _dio = Dio(BaseOptions(
@@ -53,7 +54,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     _checkForUpdate();
   }
 
-  String _getEndpointLabel(String url, int index) {
+  String _getEndpointLabel(String url) {
     if (url.contains('jsdelivr.net')) return '全球 CDN 加速';
     if (url.contains('ghfast.top')) return '镜像源 · Fast';
     if (url.contains('gh-proxy.com')) return '镜像源 · GHProxy';
@@ -61,6 +62,30 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     if (url.contains('ddlc.top')) return '镜像源 · DDLC';
     if (url.contains('githubusercontent.com')) return 'GitHub Raw';
     return 'GitHub 官方源';
+  }
+
+  Future<({AppUpdateManifest manifest, String source})?> _fetchManifest(
+    String endpoint,
+    CancelToken cancellation,
+  ) async {
+    try {
+      final response = await _dio.get<String>(
+        endpoint,
+        queryParameters: {'_t': DateTime.now().millisecondsSinceEpoch},
+        cancelToken: cancellation,
+        options: Options(
+          responseType: ResponseType.plain,
+          receiveTimeout: const Duration(seconds: 5),
+          sendTimeout: const Duration(seconds: 4),
+        ),
+      ).timeout(const Duration(seconds: 8));
+      final manifest = AppUpdateManifest.parse(jsonDecode(response.data ?? ''));
+      return manifest == null ? null : (
+        manifest: manifest, source: _getEndpointLabel(endpoint),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _checkForUpdate() async {
@@ -73,103 +98,48 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       _progress = null;
     });
 
+    final cancellation = CancelToken();
     try {
       final local = Map<String, dynamic>.from(
           await _channel.invokeMethod<Map>('getAppUpdateInfo') ?? {});
       if (!mounted) return;
-      setState(() => _currentVersion =
-          '${local['version'] ?? '未知'}+${local['buildNumber'] ?? '?'}');
-
-      Map<String, dynamic>? manifest;
-      String lastErrMsg = '';
-      String succeededSource = '';
-
-      for (int i = 0; i < _manifestEndpoints.length; i++) {
-        final rawEndpoint = _manifestEndpoints[i];
-        final endpoint = rawEndpoint.contains('?')
-            ? '$rawEndpoint&_t=${DateTime.now().millisecondsSinceEpoch}'
-            : '$rawEndpoint?_t=${DateTime.now().millisecondsSinceEpoch}';
-        final label = _getEndpointLabel(rawEndpoint, i);
-        try {
-          final response = await _dio.get<dynamic>(
-            endpoint,
-            options: Options(
-              responseType: ResponseType.plain,
-              sendTimeout: const Duration(seconds: 4),
-              receiveTimeout: const Duration(seconds: 5),
-            ),
-          );
-
-          if (response.data != null) {
-            final raw = response.data.toString().trim();
-            if (raw.isNotEmpty && raw.startsWith('{')) {
-              final dynamic parsed = jsonDecode(raw);
-              if (parsed is Map) {
-                final candidate = Map<String, dynamic>.from(parsed);
-                final cVer = candidate['version']?.toString() ?? '0.0.0';
-                final curVer = manifest?['version']?.toString() ?? '0.0.0';
-                if (manifest == null || _compareVersions(cVer, curVer) > 0) {
-                  manifest = candidate;
-                  succeededSource = label;
-                }
-                // 若已探测到当前仓库最新版本，提前结束轮询
-                if (_compareVersions(cVer, local['version']?.toString() ?? '0.0.0') > 0) {
-                  break;
-                }
-              }
-            }
-          }
-        } catch (e) {
-          lastErrMsg = e.toString();
-        }
+      final localVersion = AppVersion.parse(local['version'], local['buildNumber']);
+      if (localVersion == null) {
+        throw StateError('无法读取本机应用版本');
       }
+      setState(() => _currentVersion = '${localVersion.name}+${localVersion.buildNumber}');
 
-      if (manifest == null) {
-        throw StateError('无法从所有候选更新源连接获取版本清单，请检查网络设置。\n(调试: $lastErrMsg)');
-      }
-
-      final version = manifest['version']?.toString() ?? '';
-      final apkUrl = manifest['apkUrl']?.toString() ?? '';
-      final digest = manifest['sha256']?.toString().toLowerCase() ?? '';
-
-      if (version.isEmpty || apkUrl.isEmpty || !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest)) {
-        throw StateError('更新清单数据缺失或 SHA-256 格式不合法。');
-      }
-
+      final responses = await Future.wait(
+        _manifestEndpoints.map((endpoint) => _fetchManifest(endpoint, cancellation)),
+      );
       if (!mounted) return;
+      final valid = responses.nonNulls.toList();
+      final manifest = AppUpdateManifest.newest(valid.map((entry) => entry.manifest));
+      if (manifest == null) {
+        throw StateError('没有可用的更新清单，请检查网络后重试');
+      }
       setState(() {
-        _activeSourceLabel = succeededSource;
-        _currentVersion = '${local['version'] ?? '未知'}+${local['buildNumber'] ?? '?'}';
+        _activeSourceLabel = valid.firstWhere((entry) => entry.manifest == manifest).source;
         _release = {
-          ...manifest!,
-          '_version': version.replaceFirst(RegExp(r'^[vV]'), ''),
-          '_apkUrl': apkUrl,
-          '_sha256': digest,
-          '_updateAvailable': _compareVersions(
-                  version.replaceFirst(RegExp(r'^[vV]'), ''),
-                  local['version']?.toString() ?? '0.0.0') > 0,
+          '_version': manifest.version.name,
+          '_apkUrl': manifest.apkUrl,
+          '_sha256': manifest.sha256,
+          '_updateAvailable': manifest.version.compareTo(localVersion) > 0,
+          'notes': manifest.notes,
         };
       });
     } catch (error) {
       if (mounted) setState(() => _error = _friendlyError(error));
     } finally {
+      cancellation.cancel();
       if (mounted) setState(() => _checking = false);
     }
   }
 
-  int _compareVersions(String left, String right) {
-    List<int> parse(String value) => RegExp(r'\d+')
-        .allMatches(value)
-        .map((match) => int.tryParse(match.group(0)!) ?? 0)
-        .toList();
-    final a = parse(left);
-    final b = parse(right);
-    for (var i = 0; i < (a.length > b.length ? a.length : b.length); i++) {
-      final x = i < a.length ? a[i] : 0;
-      final y = i < b.length ? b[i] : 0;
-      if (x != y) return x.compareTo(y);
-    }
-    return 0;
+  @override
+  void dispose() {
+    _dio.close(force: true);
+    super.dispose();
   }
 
   Future<void> _download() async {
@@ -525,7 +495,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
 
           const SizedBox(height: 20),
           const Text(
-            '说明：在线更新采用多源容灾机制，自动连接最快节点下载 APK，并在本地严格校验 SHA-256 哈希值保证安全。系统拉起安装器若提示“未知应用来源”，请点击允许安装即可平滑升级。',
+            '说明：应用会校验更新清单和 APK 的 SHA-256。若系统提示“未知应用来源”，请按系统提示授权安装。',
             style: TextStyle(color: HermesTheme.textDim, fontSize: 11.5, height: 1.45),
           ),
         ],

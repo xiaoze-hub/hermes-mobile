@@ -20,6 +20,43 @@ void main() {
     await server.close(force: true);
   });
 
+  test('a disconnected send can be retried without duplicating a prompt', () async {
+    await expectLater(
+      service.sendMessage(sessionId: 'session-1', text: 'hello'),
+      throwsA(isA<ChatSendException>().having((e) => e.safeToRetry, 'safeToRetry', true)),
+    );
+  });
+
+  test('disconnect after submission reports uncertain delivery and does not resend', () async {
+    var submissions = 0;
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add(jsonEncode({
+        'jsonrpc': '2.0', 'method': 'event',
+        'params': {'type': 'gateway.ready', 'payload': {}}
+      }));
+      socket.listen((data) {
+        final request = jsonDecode(data as String) as Map;
+        if (request['method'] == 'session.resume') {
+          socket.add(jsonEncode({
+            'jsonrpc': '2.0', 'id': request['id'], 'result': {'running': false},
+          }));
+        } else if (request['method'] == 'prompt.submit') {
+          submissions++;
+          socket.close();
+        }
+      });
+    });
+    await service.connectWebSocket('session-1');
+    await expectLater(
+      service.sendMessage(sessionId: 'session-1', text: 'hello'),
+      throwsA(isA<ChatSendException>().having((e) => e.safeToRetry, 'safeToRetry', false)),
+    );
+    await service.statusStream.firstWhere((status) => status == ConnectionStatus.connected)
+        .timeout(const Duration(seconds: 4));
+    expect(submissions, 1);
+  });
+
   test('refreshes the model catalog only when explicitly requested', () async {
     final requests = <Uri>[];
     server.listen((request) async {
@@ -97,7 +134,14 @@ void main() {
             }
           }));
         }
-        if (frame['method'] == 'prompt.submit') submitted.complete(frame);
+        if (frame['method'] == 'prompt.submit') {
+          submitted.complete(frame);
+          socket.add(jsonEncode({
+            'jsonrpc': '2.0',
+            'id': frame['id'],
+            'result': {'accepted': true}
+          }));
+        }
         if (frame['method'] == 'session.create') {
           socket.add(jsonEncode({
             'jsonrpc': '2.0',
@@ -118,7 +162,7 @@ void main() {
         'in progress');
     final created = await service.createSession(title: 'new');
     expect(created.id, 'created');
-    service.sendMessage(sessionId: 'session-1', text: 'hello');
+    await service.sendMessage(sessionId: 'session-1', text: 'hello');
     expect(
         (await submitted.future.timeout(const Duration(seconds: 5)))['params']
             ['text'],

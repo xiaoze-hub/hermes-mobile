@@ -54,7 +54,8 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
 
   Future<void> _addNewProfile() async {
     final nameCtrl = TextEditingController(text: '远程新集群节点');
-    final urlCtrl = TextEditingController(text: 'http://');
+    final urlCtrl = TextEditingController();
+    final form = GlobalKey<FormState>();
     final tokenCtrl = TextEditingController();
 
     final confirmed = await showDialog<bool>(
@@ -63,7 +64,10 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
         backgroundColor: HermesTheme.surfaceElevated,
         title: const Text('添加集群网关节点',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-        content: Column(
+        content: Form(
+          key: form,
+          child: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
@@ -71,11 +75,20 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
               decoration: const InputDecoration(labelText: '节点别名 (如 家中NAS / 云端VPS)'),
             ),
             const SizedBox(height: 8),
-            TextField(
+            TextFormField(
               controller: urlCtrl,
+              validator: (value) {
+                try {
+                  normalizeGatewayUrl(value ?? '');
+                  return null;
+                } on FormatException catch (error) {
+                  return error.message.toString();
+                }
+              },
               decoration: const InputDecoration(
                 labelText: '网关地址',
-                hintText: 'http://192.168.1.100:9119',
+                hintText: 'https://gateway.example.com',
+                helperText: '内网明文连接请显式填写 http://',
               ),
             ),
             const SizedBox(height: 8),
@@ -85,6 +98,8 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
               decoration: const InputDecoration(labelText: 'Token 凭证 (可选)'),
             ),
           ],
+            ),
+          ),
         ),
         actions: [
           TextButton(
@@ -92,18 +107,20 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
               child: const Text('取消')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(ctx, true);
+            },
             child: const Text('保存节点'),
           ),
         ],
       ),
     );
 
-    if (confirmed == true && urlCtrl.text.trim().isNotEmpty) {
+    if (confirmed == true && mounted) {
       final newProfile = GatewayProfile(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         name: nameCtrl.text.trim().isEmpty ? '集群节点' : nameCtrl.text.trim(),
-        serverUrl: urlCtrl.text.trim(),
+        serverUrl: normalizeGatewayUrl(urlCtrl.text),
         token: tokenCtrl.text.trim(),
       );
       _profiles.add(newProfile);

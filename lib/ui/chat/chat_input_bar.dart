@@ -74,7 +74,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void didUpdateWidget(covariant ChatInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.draftText != widget.draftText && _controller.text != widget.draftText) {
-      _controller.text = widget.draftText;
+      _controller.value = TextEditingValue(
+        text: widget.draftText,
+        selection: TextSelection.collapsed(offset: widget.draftText.length),
+      );
     }
     if (oldWidget.draftAttachments != widget.draftAttachments) {
       _attachments.clear();
@@ -254,12 +257,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void _showActionSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: HermesTheme.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -385,24 +389,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final hasContent = _controller.text.trim().isNotEmpty || _attachments.isNotEmpty;
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            HermesTheme.background.withOpacity(0.0),
-            HermesTheme.background.withOpacity(0.9),
-            HermesTheme.background,
-          ],
-          stops: const [0.0, 0.35, 1.0],
-        ),
+      decoration: const BoxDecoration(
+        color: HermesTheme.background,
+        border: Border(top: BorderSide(color: HermesTheme.borderSubtle)),
       ),
-      padding: EdgeInsets.fromLTRB(
-        12,
-        4,
-        12,
-        8 + MediaQuery.of(context).viewInsets.bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: SafeArea(
         top: false,
         child: Column(
@@ -639,12 +630,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       maxLines: 5,
                       minLines: 1,
                       keyboardType: TextInputType.multiline,
-                      style: const TextStyle(fontSize: 13.5, color: HermesTheme.textMain, height: 1.45),
+                      style: const TextStyle(fontSize: 15, color: HermesTheme.textMain, height: 1.45),
                       decoration: InputDecoration(
                         filled: false,
                         hintText: widget.isConnected
-                            ? "向 Linux Hermes Agent 下发指令..."
-                            : "远程网关未连接，请点击右上角配置...",
+                            ? '输入消息'
+                            : '网关未连接',
                         hintStyle: const TextStyle(fontSize: 12.5, color: HermesTheme.textDim),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,

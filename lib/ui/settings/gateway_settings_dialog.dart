@@ -33,6 +33,7 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
 
   Future<void> _loadExisting() async {
     final cfg = await _storage.loadConfig();
+    if (!mounted) return;
     setState(() {
       _urlController.text = cfg.serverUrl;
       _tokenController.text = cfg.token;
@@ -45,35 +46,51 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
       _testMessage = null;
     });
 
+    HermesGatewayService? probe;
     try {
-      final tempService = HermesGatewayService(
-        serverUrl: _urlController.text.trim(),
+      probe = HermesGatewayService(
+        serverUrl: normalizeGatewayUrl(_urlController.text),
         token: _tokenController.text.trim(),
       );
-      final sessions = await tempService.getSessions();
+      final sessions = await probe.getSessions();
+      if (!mounted) return;
       setState(() {
         _testSuccess = true;
-        _testMessage = "通信正常！成功探测到 ${sessions.length} 个远端会话。";
+        _testMessage = '连接成功，找到 ${sessions.length} 个远端会话';
       });
-      tempService.dispose();
-    } catch (e) {
-      setState(() {
-        _testSuccess = false;
-        _testMessage = "连接失败: $e";
-      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _testSuccess = false;
+          _testMessage = error is FormatException
+              ? error.message.toString()
+              : '连接失败，请检查地址、网络和 Token';
+        });
+      }
     } finally {
+      probe?.dispose();
       if (mounted) setState(() => _testing = false);
     }
   }
 
   Future<void> _save() async {
-    final url = _urlController.text.trim();
-    final token = _tokenController.text.trim();
-
-    await _storage.saveConfig(url, token);
-    widget.gatewayService.updateConfig(url, token);
-    widget.onSaved();
-    if (mounted) Navigator.of(context).pop();
+    try {
+      final url = normalizeGatewayUrl(_urlController.text);
+      final token = _tokenController.text.trim();
+      await _storage.saveConfig(url, token);
+      if (!mounted) return;
+      widget.gatewayService.updateConfig(url, token);
+      widget.onSaved();
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _testSuccess = false;
+        _testMessage = error is FormatException
+            ? error.message.toString()
+            : '无法保存网关配置';
+      });
+    }
   }
 
   @override
@@ -128,7 +145,8 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
                 controller: _urlController,
                 style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
                 decoration: const InputDecoration(
-                  hintText: "http://192.168.1.100:9119 或 Tailscale IP",
+                  hintText: "https://gateway.example.com",
+                  helperText: "内网明文连接请显式填写 http://",
                 ),
               ),
               const SizedBox(height: 14),

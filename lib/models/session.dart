@@ -1,3 +1,5 @@
+import 'hermes_timestamp.dart';
+
 class HermesSession {
   final String id;
   final String title;
@@ -20,25 +22,7 @@ class HermesSession {
       id: (json['id'] ?? json['session_id'])?.toString() ?? '',
       title: json['title']?.toString() ?? '新会话',
       preview: (json['preview'] ?? json['snippet'])?.toString() ?? '',
-      updatedAt: _parseTimestamp(rawUpdatedAt) ?? DateTime.now(),
+      updatedAt: parseHermesTimestamp(rawUpdatedAt) ?? DateTime.now(),
     );
-  }
-
-  static DateTime? _parseTimestamp(dynamic value) {
-    if (value is num) {
-      final milliseconds =
-          value.abs() < 1000000000000 ? (value * 1000).round() : value.round();
-      return DateTime.fromMillisecondsSinceEpoch(milliseconds);
-    }
-    if (value == null) return null;
-    final text = value.toString().trim();
-    final parsed = DateTime.tryParse(text);
-    if (parsed != null) return parsed;
-    final numeric = num.tryParse(text);
-    if (numeric == null) return null;
-    final milliseconds = numeric.abs() < 1000000000000
-        ? (numeric * 1000).round()
-        : numeric.round();
-    return DateTime.fromMillisecondsSinceEpoch(milliseconds);
   }
 }

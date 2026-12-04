@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Hermes Design System - Claude 优雅流体 × 特工中控台 (Cyber Command Deck)
+/// Hermes 的颜色和组件样式。
 class HermesTheme {
   // 深空黑曜石阶梯背景 (Warm Obsidian & Slate Hierarchy)
   static const Color background = Color(0xFF0C0F17);     // 纯粹底色
@@ -8,6 +8,8 @@ class HermesTheme {
   static const Color surfaceLight = Color(0xFF1D2436);   // 高亮控制表面
   static const Color surfaceElevated = Color(0xFF222B40);// 浮层与弹窗
   static const Color surfaceGlass = Color(0xF0141926);   // 毛玻璃半透底色
+
+  static const Color userMessageBackground = Color(0xFF2B2945);
 
   // 先进品牌与功能状态色
   static const Color primary = Color(0xFF6366F1);        // Hermes 主题紫
@@ -20,8 +22,8 @@ class HermesTheme {
 
   // 文字分级系统
   static const Color textMain = Color(0xFFF8FAFC);       // 一级正文
-  static const Color textMuted = Color(0xFF94A3B8);      // 二级描述
-  static const Color textDim = Color(0xFF64748B);        // 三级注脚/时间戳
+  static const Color textMuted = Color(0xFFB0BED0);      // 二级描述
+  static const Color textDim = Color(0xFF96A5BB);        // 三级注脚/时间戳
 
   // 极细边界线 (1px Fine Border)
   static const Color border = Color(0xFF1E283E);

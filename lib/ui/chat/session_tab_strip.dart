@@ -1,146 +1,136 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme.dart';
 import '../../models/session.dart';
 
-class SessionTabStrip extends StatelessWidget {
-  final List<HermesSession> tabs;
-  final String activeSessionId;
-  final ValueChanged<HermesSession> onSelectTab;
-  final ValueChanged<HermesSession> onCloseTab;
-  final VoidCallback onNewTab;
-
+class SessionTabStrip extends StatefulWidget {
   const SessionTabStrip({
     super.key,
     required this.tabs,
     required this.activeSessionId,
     required this.onSelectTab,
     required this.onCloseTab,
-    required this.onNewTab,
   });
+
+  static const double height = 52;
+
+  final List<HermesSession> tabs;
+  final String activeSessionId;
+  final ValueChanged<HermesSession> onSelectTab;
+  final ValueChanged<HermesSession> onCloseTab;
+
+  @override
+  State<SessionTabStrip> createState() => _SessionTabStripState();
+}
+
+class _SessionTabStripState extends State<SessionTabStrip> {
+  final _activeTab = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _revealActiveTab();
+  }
+
+  @override
+  void didUpdateWidget(covariant SessionTabStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeSessionId != widget.activeSessionId) _revealActiveTab();
+  }
+
+  void _revealActiveTab() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _activeTab.currentContext;
+      if (context == null) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: .5,
+        duration: const Duration(milliseconds: 160),
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (tabs.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      height: 38,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0C101C),
-        border: Border(
-          bottom: BorderSide(color: HermesTheme.borderSubtle, width: 0.8),
+    return SizedBox(
+      height: SessionTabStrip.height,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final session in widget.tabs)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: _buildTab(session),
+              ),
+          ],
         ),
       ),
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        scrollDirection: Axis.horizontal,
-        itemCount: tabs.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (context, index) {
-          if (index == tabs.length) {
-            // 新建会话 "+" 按钮
-            return InkWell(
-              onTap: onNewTab,
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: HermesTheme.surfaceLight,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: HermesTheme.borderSubtle),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add_rounded, size: 16, color: HermesTheme.accent),
-                    SizedBox(width: 2),
-                    Text(
-                      '新任务',
-                      style: TextStyle(fontSize: 11, color: HermesTheme.accent),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
+    );
+  }
 
-          final session = tabs[index];
-          final isActive = session.id == activeSessionId;
-
-          return InkWell(
-            onTap: () => onSelectTab(session),
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? const Color(0xFF192238)
-                    : HermesTheme.surfaceLight.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: isActive
-                      ? HermesTheme.primary.withOpacity(0.6)
-                      : Colors.transparent,
-                  width: 1,
-                ),
-                boxShadow: isActive
-                    ? [
-                        BoxShadow(
-                          color: HermesTheme.primary.withOpacity(0.15),
-                          blurRadius: 4,
-                          spreadRadius: 0.5,
-                        )
-                      ]
-                    : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isActive
-                        ? Icons.terminal_rounded
-                        : Icons.chat_bubble_outline_rounded,
-                    size: 13,
-                    color: isActive
-                        ? HermesTheme.accent
-                        : HermesTheme.textMuted,
-                  ),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 110),
-                    child: Text(
-                      session.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight:
-                            isActive ? FontWeight.bold : FontWeight.normal,
-                        color: isActive
-                            ? HermesTheme.textMain
-                            : HermesTheme.textMuted,
-                      ),
-                    ),
-                  ),
-                  if (tabs.length > 1) ...[
-                    const SizedBox(width: 4),
-                    InkWell(
-                      onTap: () => onCloseTab(session),
-                      borderRadius: BorderRadius.circular(10),
-                      child: const Padding(
-                        padding: EdgeInsets.all(2),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 12,
-                          color: HermesTheme.textDim,
+  Widget _buildTab(HermesSession session) {
+    final selected = session.id == widget.activeSessionId;
+    return Material(
+      key: selected ? _activeTab : ValueKey(session.id),
+      color: selected ? HermesTheme.userMessageBackground : HermesTheme.surface,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Semantics(
+            selected: selected,
+            button: true,
+            child: InkWell(
+              onTap: () {
+                if (!selected) widget.onSelectTab(session);
+              },
+              onLongPress: widget.tabs.length <= 1
+                  ? null
+                  : () async {
+                      final close = await showModalBottomSheet<bool>(
+                        context: context,
+                        builder: (context) => SafeArea(
+                          child: ListTile(
+                            leading: const Icon(Icons.close_rounded),
+                            title: const Text('关闭此标签'),
+                            subtitle: Text(session.title),
+                            onTap: () => Navigator.pop(context, true),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
-                ],
+                      );
+                      if (mounted && close == true) widget.onCloseTab(session);
+                    },
+              child: Container(
+                alignment: Alignment.center,
+                constraints: const BoxConstraints(minWidth: 48, maxWidth: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  session.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color:
+                        selected ? HermesTheme.textMain : HermesTheme.textMuted,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
               ),
             ),
-          );
-        },
+          ),
+          if (selected && widget.tabs.length > 1)
+            PopupMenuButton<String>(
+              tooltip: '当前标签页操作',
+              icon: const Icon(Icons.more_horiz_rounded, size: 18),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'close', child: Text('关闭此标签')),
+              ],
+              onSelected: (_) => widget.onCloseTab(session),
+            ),
+        ],
       ),
     );
   }

@@ -1,6 +1,10 @@
 import 'dart:convert';
 
+import 'hermes_timestamp.dart';
+
 enum MessageRole { user, assistant, system }
+
+enum ChatDelivery { sending, sent, notSent, unconfirmed }
 
 enum ToolCategory { bash, python, web, io, subagent, cron, daemon, system }
 
@@ -10,6 +14,7 @@ class ToolCallInfo {
   final String arguments;
   final String? result;
   final bool isRunning;
+  final bool hasFailed;
   final DateTime startedAt;
 
   ToolCallInfo({
@@ -18,12 +23,14 @@ class ToolCallInfo {
     required this.arguments,
     this.result,
     this.isRunning = false,
+    this.hasFailed = false,
     DateTime? startedAt,
   }) : startedAt = startedAt ?? DateTime.now();
 
   ToolCallInfo copyWith({
     String? result,
     bool? isRunning,
+    bool? hasFailed,
     DateTime? startedAt,
   }) {
     return ToolCallInfo(
@@ -32,6 +39,7 @@ class ToolCallInfo {
       arguments: arguments,
       result: result ?? this.result,
       isRunning: isRunning ?? this.isRunning,
+      hasFailed: hasFailed ?? this.hasFailed,
       startedAt: startedAt ?? this.startedAt,
     );
   }
@@ -42,6 +50,7 @@ class ToolCallInfo {
         'arguments': arguments,
         'result': result,
         'isRunning': false,
+        if (hasFailed) 'hasFailed': true,
         'startedAt': startedAt.toIso8601String(),
       };
 
@@ -51,6 +60,7 @@ class ToolCallInfo {
         arguments: map['arguments']?.toString() ?? '',
         result: map['result']?.toString(),
         isRunning: false,
+        hasFailed: map['hasFailed'] == true,
         startedAt: map['startedAt'] != null
             ? DateTime.tryParse(map['startedAt'].toString())
             : null,
@@ -265,7 +275,9 @@ class ChatMessage {
   final List<String> attachments;
   List<ToolCallInfo> toolCalls;
   bool isStreaming;
-  final DateTime createdAt;
+  final DateTime? createdAt;
+  ChatDelivery? delivery;
+  String? retryText;
 
   ChatMessage({
     required this.id,
@@ -275,10 +287,11 @@ class ChatMessage {
     List<String> attachments = const [],
     List<ToolCallInfo>? toolCalls,
     this.isStreaming = false,
-    DateTime? createdAt,
+    this.createdAt,
+    this.delivery,
+    this.retryText,
   })  : attachments = List.unmodifiable(attachments),
-        toolCalls = toolCalls ?? [],
-        createdAt = createdAt ?? DateTime.now();
+        toolCalls = toolCalls ?? [];
 
   factory ChatMessage.user(String content,
       {List<String> attachments = const []}) {
@@ -287,14 +300,20 @@ class ChatMessage {
       role: MessageRole.user,
       content: content,
       attachments: attachments,
+      createdAt: DateTime.now(),
     );
   }
 
-  factory ChatMessage.assistant({String id = '', bool isStreaming = true}) {
+  factory ChatMessage.assistant({
+    String id = '',
+    bool isStreaming = true,
+    DateTime? createdAt,
+  }) {
     return ChatMessage(
       id: id.isNotEmpty ? id : DateTime.now().millisecondsSinceEpoch.toString(),
       role: MessageRole.assistant,
       isStreaming: isStreaming,
+      createdAt: createdAt,
     );
   }
 
@@ -371,6 +390,7 @@ class ChatMessage {
             arguments: args,
             result: result?.toString(),
             isRunning: false,
+            hasFailed: tc['is_error'] == true,
           ));
         }
       }
@@ -386,6 +406,7 @@ class ChatMessage {
         arguments: '',
         result: content,
         isRunning: false,
+        hasFailed: raw['is_error'] == true,
       ));
       content = '';
     }
@@ -398,16 +419,14 @@ class ChatMessage {
       thinking: thinking,
       toolCalls: toolCalls,
       isStreaming: false,
-      createdAt: raw['timestamp'] != null
-          ? DateTime.tryParse(raw['timestamp'].toString()) ?? DateTime.now()
-          : (raw['created_at'] != null
-              ? DateTime.tryParse(raw['created_at'].toString())
-              : null),
+      createdAt: parseHermesTimestamp(raw['timestamp']) ??
+          parseHermesTimestamp(raw['created_at']),
     );
   }
 
-  String get timeFormatted {
-    final local = createdAt.toLocal();
+  String? get timeFormatted {
+    final local = createdAt?.toLocal();
+    if (local == null) return null;
     final now = DateTime.now();
     final hh = local.hour.toString().padLeft(2, '0');
     final mm = local.minute.toString().padLeft(2, '0');
@@ -428,7 +447,9 @@ class ChatMessage {
         'thinking': thinking,
         'attachments': attachments,
         'toolCalls': toolCalls.map((t) => t.toJson()).toList(),
-        'createdAt': createdAt.toIso8601String(),
+        'timestamp': createdAt?.toUtc().toIso8601String(),
+        if (delivery != null) 'delivery': delivery!.name,
+        if (delivery == ChatDelivery.notSent) 'retryText': retryText,
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> map) {
@@ -448,6 +469,7 @@ class ChatMessage {
             .map((e) => ToolCallInfo.fromJson(Map<String, dynamic>.from(e)))
             .toList()
         : <ToolCallInfo>[];
+    final delivery = ChatDelivery.values.asNameMap()[map['delivery']];
     return ChatMessage(
       id: map['id']?.toString() ??
           DateTime.now().millisecondsSinceEpoch.toString(),
@@ -457,9 +479,10 @@ class ChatMessage {
       attachments: attachments,
       toolCalls: tools,
       isStreaming: false,
-      createdAt: map['createdAt'] != null
-          ? DateTime.tryParse(map['createdAt'].toString())
-          : null,
+      // Older cached createdAt values could be the time the chat was opened.
+      createdAt: parseHermesTimestamp(map['timestamp']),
+      delivery: delivery == ChatDelivery.sending ? ChatDelivery.unconfirmed : delivery,
+      retryText: delivery == ChatDelivery.notSent ? map['retryText']?.toString() : null,
     );
   }
 }

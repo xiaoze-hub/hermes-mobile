@@ -1,9 +1,27 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/project.dart';
 import '../models/kanban_task.dart';
 import '../models/chat_message.dart';
+
+String normalizeGatewayUrl(String input) {
+  final text = input.trim();
+  final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+  if (uri == null || uri.host.isEmpty ||
+      (uri.scheme != 'https' && uri.scheme != 'http') ||
+      uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) {
+    throw const FormatException('请输入有效的 HTTP 或 HTTPS 网关地址');
+  }
+  return uri.toString().replaceFirst(RegExp(r'/+$'), '');
+}
+
+String gatewayStorageScope(String url, String token) =>
+    sha256.convert(utf8.encode(jsonEncode([
+      url.trim().replaceFirst(RegExp(r'/+$'), ''),
+      token.trim(),
+    ]))).toString();
 
 class GatewayConfig {
   final String serverUrl;
@@ -31,15 +49,14 @@ class GatewayProfile {
         'id': id,
         'name': name,
         'serverUrl': serverUrl,
-        'token': token,
       };
 
-  factory GatewayProfile.fromJson(Map<String, dynamic> map) => GatewayProfile(
+  factory GatewayProfile.fromJson(Map<String, dynamic> map, {String token = ''}) => GatewayProfile(
         id: map['id']?.toString() ??
             DateTime.now().millisecondsSinceEpoch.toString(),
         name: map['name']?.toString() ?? '未命名节点',
         serverUrl: map['serverUrl']?.toString() ?? '',
-        token: map['token']?.toString() ?? '',
+        token: token,
       );
 }
 
@@ -47,6 +64,16 @@ class HermesStorage {
   static const _keyServerUrl = 'hermes_gateway_url';
   static const _keyToken = 'hermes_gateway_token';
   static const _keyLastSessionId = 'hermes_last_session_id';
+  static const _keyProfiles = 'hermes_gateway_profiles';
+  static Future<void> _profileStorage = Future.value();
+
+  Future<T> _withProfiles<T>(Future<T> Function() action) {
+    final operation = _profileStorage.then((_) => action());
+    _profileStorage = operation.then<void>((_) {}, onError: (Object _) {});
+    return operation;
+  }
+
+  String _profileTokenKey(String id) => 'hermes_profile_token_$id';
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
@@ -54,31 +81,36 @@ class HermesStorage {
     final prefs = await SharedPreferences.getInstance();
     final url = prefs.getString(_keyServerUrl) ?? 'http://192.168.1.100:9119';
     final token = await _secureStorage.read(key: _keyToken) ?? '';
+    try {
+      await getGatewayProfiles();
+    } catch (_) {
+      // Leave legacy values available for a migration retry.
+    }
     return GatewayConfig(serverUrl: url, token: token);
   }
 
   Future<void> saveConfig(String serverUrl, String token) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyServerUrl, serverUrl.trim());
     await _secureStorage.write(key: _keyToken, value: token.trim());
+    await prefs.setString(_keyServerUrl, serverUrl.trim());
   }
 
-  Future<String?> getLastSessionId() async {
+  Future<String?> getLastSessionId(String scope) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyLastSessionId);
+    return prefs.getString('${_keyLastSessionId}_$scope');
   }
 
-  Future<void> saveLastSessionId(String sessionId) async {
+  Future<void> saveLastSessionId(String scope, String sessionId) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyLastSessionId, sessionId);
+    await prefs.setString('${_keyLastSessionId}_$scope', sessionId);
   }
 
-  Future<String?> loadDraft(String sessionId) =>
-      _secureStorage.read(key: 'hermes_draft_$sessionId');
+  Future<String?> loadDraft(String scope, String sessionId) =>
+      _secureStorage.read(key: 'hermes_draft_${scope}_$sessionId');
 
-  Future<void> saveDraft(String sessionId, String text) => text.isEmpty
-      ? _secureStorage.delete(key: 'hermes_draft_$sessionId')
-      : _secureStorage.write(key: 'hermes_draft_$sessionId', value: text);
+  Future<void> saveDraft(String scope, String sessionId, String text) => text.isEmpty
+      ? _secureStorage.delete(key: 'hermes_draft_${scope}_$sessionId')
+      : _secureStorage.write(key: 'hermes_draft_${scope}_$sessionId', value: text);
 
   // --- 会话置顶 ---
   Future<Set<String>> getPinnedSessionIds() async {
@@ -280,29 +312,61 @@ class HermesStorage {
   }
 
   // --- 网关集群多节点配置 ---
-  Future<List<GatewayProfile>> getGatewayProfiles() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('hermes_gateway_profiles');
-    if (raw == null || raw.isEmpty) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is List) {
-        return decoded
-            .whereType<Map>()
-            .map((e) => GatewayProfile.fromJson(Map<String, dynamic>.from(e)))
-            .toList();
-      }
-    } catch (_) {}
-    return [];
+  List<Map<String, dynamic>> _readProfileMetadata(SharedPreferences prefs) {
+    final raw = prefs.getString(_keyProfiles);
+    if (raw == null) return [];
+    final rows = jsonDecode(raw);
+    if (rows is! List) return [];
+    return rows.whereType<Map>().map(Map<String, dynamic>.from).toList();
   }
 
-  Future<void> saveGatewayProfiles(List<GatewayProfile> profiles) async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = profiles.map((p) => p.toJson()).toList();
-    await prefs.setString('hermes_gateway_profiles', jsonEncode(list));
+  Future<List<GatewayProfile>> getGatewayProfiles() => _withProfiles(() async {
+        final prefs = await SharedPreferences.getInstance();
+        final rows = _readProfileMetadata(prefs);
+        final profiles = <GatewayProfile>[];
+        for (final row in rows) {
+          final id = GatewayProfile.fromJson(row).id;
+          final key = _profileTokenKey(id);
+          final legacyToken = row['token']?.toString() ?? '';
+          var token = await _secureStorage.read(key: key);
+          if (token == null && legacyToken.isNotEmpty) {
+            await _secureStorage.write(key: key, value: legacyToken);
+            token = legacyToken;
+          }
+          profiles.add(GatewayProfile.fromJson({...row, 'id': id}, token: token ?? ''));
+        }
+        if (rows.any((row) => row.containsKey('token'))) {
+          await _writeProfileMetadata(prefs, profiles);
+        }
+        return profiles;
+      });
+
+  Future<void> _writeProfileMetadata(
+      SharedPreferences prefs, List<GatewayProfile> profiles) async {
+    final saved = await prefs.setString(
+      _keyProfiles,
+      jsonEncode(profiles.map((profile) => profile.toJson()).toList()),
+    );
+    if (!saved) throw StateError('无法保存网关配置');
   }
 
-  // --- 安全锁 PIN ---
+  Future<void> saveGatewayProfiles(List<GatewayProfile> profiles) =>
+      _withProfiles(() async {
+        final prefs = await SharedPreferences.getInstance();
+        final previous = _readProfileMetadata(prefs);
+        final ids = profiles.map((p) => p.id).toSet();
+        for (final profile in profiles) {
+          await _secureStorage.write(key: _profileTokenKey(profile.id), value: profile.token);
+        }
+        await _writeProfileMetadata(prefs, profiles);
+        for (final row in previous) {
+          final id = row['id']?.toString();
+          if (id != null && !ids.contains(id)) {
+            await _secureStorage.delete(key: _profileTokenKey(id));
+          }
+        }
+      });
+
   Future<String?> getSecurityPin() async {
     return _secureStorage.read(key: 'hermes_security_pin');
   }
@@ -316,14 +380,14 @@ class HermesStorage {
   }
 
   // --- 桌面级多标签栏会话记录 ---
-  Future<List<String>> getOpenTabSessionIds() async {
+  Future<List<String>> getOpenTabSessionIds(String scope) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList('hermes_open_tab_sessions') ?? [];
+    return prefs.getStringList('hermes_open_tab_sessions_$scope') ?? [];
   }
 
-  Future<void> saveOpenTabSessionIds(List<String> ids) async {
+  Future<void> saveOpenTabSessionIds(String scope, List<String> ids) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('hermes_open_tab_sessions', ids);
+    await prefs.setStringList('hermes_open_tab_sessions_$scope', ids);
   }
 
   // --- 系统设置偏好 ---
@@ -368,10 +432,10 @@ class HermesStorage {
   }
 
   // --- 会话本地秒开缓存 (Stale-While-Revalidate) ---
-  Future<List<ChatMessage>> getCachedSessionMessages(String sessionId) async {
+  Future<List<ChatMessage>> getCachedSessionMessages(String scope, String sessionId) async {
     if (sessionId.isEmpty) return [];
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('hermes_msg_cache_$sessionId');
+    final raw = prefs.getString('hermes_msg_cache_${scope}_$sessionId');
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
@@ -385,27 +449,28 @@ class HermesStorage {
   }
 
   Future<void> saveCachedSessionMessages(
-      String sessionId, List<ChatMessage> messages) async {
+      String scope, String sessionId, List<ChatMessage> messages) async {
     if (sessionId.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
+    final cacheId = '${scope}_$sessionId';
     final recent = messages.length > 40
         ? messages.sublist(messages.length - 40)
         : messages;
     await prefs.setString(
-      'hermes_msg_cache_$sessionId',
+      'hermes_msg_cache_$cacheId',
       jsonEncode(recent.map((m) => m.toJson()).toList()),
     );
 
     // 维护最多 12 个活跃会话缓存索引，自动淘汰过旧缓存
     final keys =
-        (prefs.getStringList('hermes_msg_cache_lru') ?? []).toList();
-    keys.remove(sessionId);
-    keys.add(sessionId);
+        (prefs.getStringList('hermes_msg_cache_lru_v2') ?? []).toList();
+    keys.remove(cacheId);
+    keys.add(cacheId);
     while (keys.length > 12) {
       final evicted = keys.removeAt(0);
       await prefs.remove('hermes_msg_cache_$evicted');
     }
-    await prefs.setStringList('hermes_msg_cache_lru', keys);
+    await prefs.setStringList('hermes_msg_cache_lru_v2', keys);
   }
 
   // --- Hermes 长期记忆库 (MEMORY.md & USER.md) 本地镜像与持久化 ---

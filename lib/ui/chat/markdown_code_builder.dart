@@ -17,18 +17,18 @@ class _MarkdownSegment {
 
 /// 增强版 Markdown 渲染组件：
 /// - 自动识别围栏代码块（支持流式输出中尚未闭合的代码块）
-/// - 为每个代码块提供「语言标签」、「一键复制代码」、「下发终端执行」顶部工具栏
+/// - 为每个代码块提供「语言标签」、「一键复制代码」、「预览」和「填入输入框」操作
 /// - 流式输出时底部附带极光呼吸光标
 class HermesRichMarkdownView extends StatelessWidget {
   final String data;
   final bool isStreaming;
-  final ValueChanged<String>? onRunCommand;
+  final ValueChanged<String>? onStageCommand;
 
   const HermesRichMarkdownView({
     super.key,
     required this.data,
     this.isStreaming = false,
-    this.onRunCommand,
+    this.onStageCommand,
   });
 
   List<_MarkdownSegment> _parseSegments(String raw) {
@@ -88,24 +88,27 @@ class HermesRichMarkdownView extends StatelessWidget {
     final segments = _parseSegments(data);
     final styleSheet = MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
       p: const TextStyle(
-        fontSize: 14,
+        fontSize: 15.5,
         color: HermesTheme.textMain,
-        height: 1.55,
+        height: 1.62,
       ),
+      blockSpacing: 12,
+      tableColumnWidth: const FixedColumnWidth(148),
+      tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       h1: const TextStyle(
-        fontSize: 18,
+        fontSize: 21,
         fontWeight: FontWeight.bold,
         color: HermesTheme.textMain,
         height: 1.4,
       ),
       h2: const TextStyle(
-        fontSize: 16,
+        fontSize: 18,
         fontWeight: FontWeight.bold,
         color: HermesTheme.textMain,
         height: 1.4,
       ),
       h3: const TextStyle(
-        fontSize: 14.5,
+        fontSize: 16,
         fontWeight: FontWeight.bold,
         color: HermesTheme.textMain,
         height: 1.4,
@@ -144,13 +147,13 @@ class HermesRichMarkdownView extends StatelessWidget {
               child: _InteractiveCodeBlockCard(
                 language: segments[i].language,
                 code: segments[i].content,
-                onRunCommand: onRunCommand,
+                onStageCommand: isStreaming ? null : onStageCommand,
               ),
             )
           else if (segments[i].content.trim().isNotEmpty)
             Padding(
               padding: EdgeInsets.only(bottom: i == segments.length - 1 ? 0 : 8),
-              child: MarkdownBody(
+              child: _ScrollableTableMarkdown(
                 data: segments[i].content,
                 selectable: true,
                 styleSheet: styleSheet,
@@ -166,15 +169,34 @@ class HermesRichMarkdownView extends StatelessWidget {
   }
 }
 
+class _ScrollableTableMarkdown extends MarkdownBody {
+  const _ScrollableTableMarkdown({
+    required super.data,
+    super.selectable,
+    super.styleSheet,
+  });
+
+  @override
+  Widget build(BuildContext context, List<Widget>? children) {
+    return super.build(context, [
+      for (final child in children ?? const <Widget>[])
+        if (child is Table)
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: child)
+        else
+          child,
+    ]);
+  }
+}
+
 class _InteractiveCodeBlockCard extends StatefulWidget {
   final String language;
   final String code;
-  final ValueChanged<String>? onRunCommand;
+  final ValueChanged<String>? onStageCommand;
 
   const _InteractiveCodeBlockCard({
     required this.language,
     required this.code,
-    this.onRunCommand,
+    this.onStageCommand,
   });
 
   @override
@@ -203,131 +225,99 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
     });
   }
 
+  static const _codeStyle = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 13,
+    color: HermesTheme.textMain,
+    height: 1.5,
+  );
+
+  void _showFullCode(String language) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          title: Text(language),
+          actions: [
+            IconButton(
+              tooltip: '复制代码',
+              icon: const Icon(Icons.copy_outlined),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: widget.code));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('已复制代码')),
+                );
+              },
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SelectableText(widget.code, style: _codeStyle),
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final displayLang =
-        widget.language.isEmpty ? 'code' : widget.language.toLowerCase();
-
+    final language = widget.language.isEmpty ? 'code' : widget.language;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFF0A0E17),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: HermesTheme.borderSubtle, width: 0.9),
+        color: HermesTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: HermesTheme.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 顶部工具条：语言标签 + 一键复制 + 一键执行
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: const BoxDecoration(
-              color: Color(0xFF111726),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
-              border: Border(
-                bottom: BorderSide(color: HermesTheme.borderSubtle, width: 0.7),
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12),
             child: Row(
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: HermesTheme.primary.withOpacity(0.16),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
+                Expanded(
                   child: Text(
-                    displayLang,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: HermesTheme.primaryLight,
-                    ),
+                    language,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: HermesTheme.textMuted, fontSize: 12),
                   ),
                 ),
-                const Spacer(),
-                if (_isShellLike &&
-                    widget.onRunCommand != null &&
-                    widget.code.trim().isNotEmpty) ...[
-                  InkWell(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      widget.onRunCommand!(
-                          '请在终端执行以下命令并汇报结果：\n```bash\n${widget.code.trim()}\n```');
-                    },
-                    borderRadius: BorderRadius.circular(6),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.play_arrow_rounded,
-                              size: 13, color: HermesTheme.accent),
-                          SizedBox(width: 2),
-                          Text(
-                            '下发执行',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: HermesTheme.accent,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                InkWell(
-                  onTap: _handleCopy,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _copied ? Icons.check_rounded : Icons.copy_rounded,
-                          size: 12.5,
-                          color: _copied
-                              ? HermesTheme.accent
-                              : HermesTheme.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _copied ? '已复制' : '复制代码',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: _copied
-                                ? HermesTheme.accent
-                                : HermesTheme.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                IconButton(
+                  tooltip: _copied ? '已复制' : '复制代码',
+                  icon: Icon(_copied ? Icons.check_rounded : Icons.copy_outlined, size: 18),
+                  onPressed: _handleCopy,
+                ),
+                PopupMenuButton<String>(
+                  tooltip: '代码操作',
+                  onSelected: (action) {
+                    if (action == 'preview') {
+                      _showFullCode(language);
+                    } else {
+                      widget.onStageCommand?.call(
+                        '请在终端执行以下命令并汇报结果：\n~~~bash\n${widget.code.trim()}\n~~~',
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'preview', child: Text('全屏预览')),
+                    if (_isShellLike && widget.onStageCommand != null && widget.code.trim().isNotEmpty)
+                      const PopupMenuItem(value: 'draft', child: Text('填入输入框')),
+                  ],
                 ),
               ],
             ),
           ),
-
-          // 代码内容区（支持横向滚动与自由复制）
+          const Divider(),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: SelectableText(
-              widget.code,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12.5,
-                color: Color(0xFFE2E8F0),
-                height: 1.45,
-              ),
-            ),
+            padding: const EdgeInsets.all(12),
+            child: SelectableText(widget.code, style: _codeStyle),
           ),
         ],
       ),

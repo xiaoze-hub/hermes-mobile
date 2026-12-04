@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -14,6 +15,15 @@ enum ConnectionStatus {
   error
 }
 
+class ChatSendException implements Exception {
+  const ChatSendException({required this.safeToRetry});
+
+  final bool safeToRetry;
+
+  @override
+  String toString() => safeToRetry ? '消息未送达' : '送达状态待确认';
+}
+
 class HermesGatewayService {
   String serverUrl;
   String token;
@@ -23,6 +33,9 @@ class HermesGatewayService {
   StreamSubscription? _wsSubscription;
   Timer? _reconnectTimer;
   Timer? _pingTimer;
+  int _reconnectAttempts = 0;
+  DateTime? _connectedAt;
+  final _retryJitter = math.Random();
   int _connectionGeneration = 0;
   bool _jsonRpc = false;
   Completer<void>? _rpcReady;
@@ -145,6 +158,7 @@ class HermesGatewayService {
   void updateConfig(String newServerUrl, String newToken) {
     serverUrl = newServerUrl;
     token = newToken;
+    _dio.close(force: true);
     _initDio();
     disconnect();
   }
@@ -368,8 +382,14 @@ class HermesGatewayService {
 
   // --- 2. WebSocket: 实时流式通信 ---
 
-  Future<void> connectWebSocket(String currentSessionId) async {
-    disconnect();
+  Future<void> connectWebSocket(String currentSessionId) {
+    _reconnectAttempts = 0;
+    return _connectWebSocket(currentSessionId);
+  }
+
+  Future<void> _connectWebSocket(String currentSessionId) async {
+    _reconnectTimer?.cancel();
+    _invalidateConnection();
     final generation = _connectionGeneration;
     _jsonRpc = false;
     _rpcReady = Completer<void>();
@@ -393,12 +413,14 @@ class HermesGatewayService {
     try {
       final channel = WebSocketChannel.connect(uri);
       _wsChannel = channel;
-      await channel.ready;
+      await channel.ready.timeout(const Duration(seconds: 10));
       if (generation != _connectionGeneration) return;
+      _connectedAt = DateTime.now();
       _updateStatus(ConnectionStatus.connected);
       _startHeartbeat();
       _wsSubscription = channel.stream.listen(
         (data) {
+          if (generation != _connectionGeneration) return;
           if (_connectionStatus != ConnectionStatus.connected) {
             _updateStatus(ConnectionStatus.connected);
             _startHeartbeat();
@@ -433,11 +455,12 @@ class HermesGatewayService {
     final id = _rpcId + 1;
     final completer = Completer<dynamic>();
     _rpcPending[id] = completer;
-    _sendRpc(method, params);
     try {
+      _sendRpc(method, params);
       return await completer.future.timeout(const Duration(seconds: 15));
     } finally {
       _rpcPending.remove(id);
+      _rpcMethods.remove(id);
     }
   }
 
@@ -449,6 +472,10 @@ class HermesGatewayService {
   }
 
   void _handleFrame(Map<String, dynamic> frame, String sessionId) {
+    void emit(Map<String, dynamic> event) {
+      _streamEventController.add({'chat_session_id': sessionId, ...event});
+    }
+
     if (frame['jsonrpc'] == '2.0') {
       final id = frame['id'];
       if (id is int && _rpcMethods.containsKey(id)) {
@@ -462,9 +489,10 @@ class HermesGatewayService {
               final result = Map<String, dynamic>.from(frame['result'] as Map);
               _captureRuntimeSessionId(_resumingSessionId, result);
               if (result['running'] == true && result['inflight'] is Map) {
-                _streamEventController.add({
+                emit({
                   'type': 'resume_snapshot',
                   'session_id': _resumingSessionId,
+                  'chat_session_id': _resumingSessionId,
                   'running': true,
                   'inflight': result['inflight']
                 });
@@ -475,15 +503,15 @@ class HermesGatewayService {
           return;
         }
         if (frame['error'] != null) {
-          _streamEventController
-              .add({'type': 'error', 'content': '$method: ${frame['error']}'});
+          emit({'type': 'error', 'content': '$method: ${frame['error']}'});
         } else if (method == 'session.resume' && frame['result'] is Map) {
           final result = Map<String, dynamic>.from(frame['result'] as Map);
           _captureRuntimeSessionId(_resumingSessionId, result);
           if (result['running'] == true && result['inflight'] is Map) {
-            _streamEventController.add({
+            emit({
               'type': 'resume_snapshot',
               'session_id': _resumingSessionId,
+                  'chat_session_id': _resumingSessionId,
               'running': true,
               'inflight': result['inflight']
             });
@@ -521,7 +549,7 @@ class HermesGatewayService {
               type.startsWith('cron.') ||
               type.startsWith('job.') ||
               type.startsWith('background.'))) {
-        _streamEventController.add({
+        emit({
           'type': type,
           ...event,
           if (event['payload'] is Map)
@@ -530,7 +558,7 @@ class HermesGatewayService {
         return;
       }
       if (type == 'voice.transcript') {
-        _streamEventController.add({
+        emit({
           'type': type,
           ...event,
           if (event['payload'] is Map)
@@ -561,7 +589,8 @@ class HermesGatewayService {
           mapped.addAll({
             'type': 'tool_end',
             'tool_id': payload['tool_id'],
-            'result': payload['result_text'] ?? payload['result']
+            'result': payload['result_text'] ?? payload['result'],
+            'is_error': payload['is_error'] == true,
           });
           break;
         case 'message.complete':
@@ -583,9 +612,9 @@ class HermesGatewayService {
           break;
       }
       if (mapped.isNotEmpty) {
-        _streamEventController.add(mapped);
+        emit(mapped);
       } else {
-        _streamEventController.add({
+        emit({
           'type': type,
           ...event,
           if (event['payload'] is Map)
@@ -594,7 +623,7 @@ class HermesGatewayService {
       }
       return;
     }
-    _streamEventController.add(frame);
+    emit(frame);
   }
 
   Future<void> _resumeForSubmit(String sessionId, int generation) async {
@@ -620,61 +649,67 @@ class HermesGatewayService {
 
   Future<void> sendMessage(
       {required String sessionId, required String text}) async {
-    if (_wsChannel == null || _connectionStatus != ConnectionStatus.connected) {
-      throw StateError('网关尚未连接，请连接恢复后重试');
-    }
-
-    // The socket can be open before the gateway announces which protocol it
-    // supports. Wait for that handshake before choosing JSON-RPC or legacy
-    // chat_message, otherwise the first send after connect can use the wrong
-    // wire format.
     final generation = _connectionGeneration;
-    final rpcReady = _rpcReady;
-    try {
-      await rpcReady?.future.timeout(const Duration(seconds: 6));
-    } on TimeoutException {
-      // Older gateways do not emit gateway.ready and use the legacy protocol.
-    }
-    if (generation != _connectionGeneration ||
-        _wsChannel == null ||
-        _connectionStatus != ConnectionStatus.connected) {
-      throw StateError('网关连接已变化，请重新发送');
-    }
+    var submitted = false;
+    bool isConnected() => generation == _connectionGeneration &&
+        _wsChannel != null && _connectionStatus == ConnectionStatus.connected;
 
-    if (_jsonRpc) {
-      if (_resumingSessionId != sessionId) {
-        _resumingSessionId = sessionId;
-        _sessionReady = Completer<void>();
-        _sessionResumeError = null;
-        await _resumeForSubmit(sessionId, _connectionGeneration);
+    try {
+      if (!isConnected()) throw StateError('网关未连接');
+
+      // Older gateways do not announce JSON-RPC support.
+      try {
+        await _rpcReady?.future.timeout(const Duration(seconds: 6));
+      } on TimeoutException {
+        // Fall back to the legacy frame only if this connection is still active.
       }
-      await _sessionReady?.future.timeout(const Duration(seconds: 18));
-      if (_sessionResumeError != null) {
-        throw StateError(_sessionResumeError.toString());
+      if (!isConnected()) throw StateError('连接已变化');
+
+      if (_jsonRpc) {
+        if (_resumingSessionId != sessionId) {
+          _resumingSessionId = sessionId;
+          _sessionReady = Completer<void>();
+          _sessionResumeError = null;
+          await _resumeForSubmit(sessionId, generation);
+        }
+        await _sessionReady?.future.timeout(const Duration(seconds: 18));
+        if (!isConnected() || _sessionResumeError != null) {
+          throw StateError('无法恢复会话');
+        }
+        final runtimeId = _runtimeSessionIds[sessionId] ?? sessionId;
+        submitted = true;
+        await _requestRpc(
+            'prompt.submit', {'session_id': runtimeId, 'text': text});
+      } else {
+        final payload = {
+          'type': 'chat_message',
+          'session_id': sessionId,
+          'message': text,
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+        };
+        submitted = true;
+        _wsChannel!.sink.add(jsonEncode(payload));
       }
-      final runtimeId = _runtimeSessionIds[sessionId] ?? sessionId;
-      await _requestRpc(
-          'prompt.submit', {'session_id': runtimeId, 'text': text});
       _freshSessionIds.remove(sessionId);
-      return;
+    } catch (_) {
+      throw ChatSendException(safeToRetry: !submitted);
     }
-    final payload = {
-      "type": "chat_message",
-      "session_id": sessionId,
-      "message": text,
-      "timestamp": DateTime.now().millisecondsSinceEpoch,
-    };
-    _wsChannel!.sink.add(jsonEncode(payload));
-    _freshSessionIds.remove(sessionId);
   }
 
   void _scheduleReconnect(String currentSessionId) {
-    _cleanupWs();
+    final connectedAt = _connectedAt;
+    if (connectedAt != null &&
+        DateTime.now().difference(connectedAt) >= const Duration(seconds: 30)) {
+      _reconnectAttempts = 0;
+    }
+    _invalidateConnection();
     _updateStatus(ConnectionStatus.reconnecting);
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 4), () {
-      connectWebSocket(currentSessionId);
-    });
+    final seconds = math.min(30, 1 << math.min(_reconnectAttempts++, 5));
+    _reconnectTimer = Timer(
+      Duration(seconds: seconds, milliseconds: _retryJitter.nextInt(400)),
+      () => _connectWebSocket(currentSessionId),
+    );
   }
 
   void _startHeartbeat() {
@@ -700,19 +735,31 @@ class HermesGatewayService {
     _wsChannel = null;
   }
 
-  void disconnect() {
+  void _invalidateConnection() {
+    _connectionGeneration++;
+    _connectedAt = null;
     for (final pending in _rpcPending.values) {
       if (!pending.isCompleted) pending.completeError(StateError('连接已关闭'));
     }
     _rpcPending.clear();
-    _connectionGeneration++;
-    _reconnectTimer?.cancel();
+    _rpcMethods.clear();
+    final rpcReady = _rpcReady;
+    final sessionReady = _sessionReady;
+    if (rpcReady != null && !rpcReady.isCompleted) rpcReady.complete();
+    if (sessionReady != null && !sessionReady.isCompleted) sessionReady.complete();
     _cleanupWs();
+  }
+
+  void disconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    _invalidateConnection();
     _updateStatus(ConnectionStatus.disconnected);
   }
 
   void dispose() {
     disconnect();
+    _dio.close(force: true);
     _statusController.close();
     _streamEventController.close();
   }

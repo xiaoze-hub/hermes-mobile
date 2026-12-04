@@ -6,6 +6,36 @@ import '../../models/chat_message.dart';
 import 'ansi_terminal_view.dart';
 import 'diff_card_view.dart';
 
+class ToolActivitySummary extends StatelessWidget {
+  const ToolActivitySummary({super.key, required this.calls});
+
+  final List<ToolCallInfo> calls;
+
+  @override
+  Widget build(BuildContext context) {
+    final running = calls.where((call) => call.isRunning).lastOrNull;
+    final failures = calls.where((call) => call.hasFailed).length;
+    return ExpansionTile(
+      leading: Icon(
+        failures == 0 ? Icons.terminal_rounded : Icons.error_outline_rounded,
+        color: failures == 0 ? HermesTheme.textMuted : HermesTheme.danger,
+        size: 20,
+      ),
+      title: Text(failures == 0
+          ? '${calls.length} 项工具调用'
+          : '${calls.length} 项工具调用 · $failures 项失败'),
+      subtitle: running == null
+          ? null
+          : Text('正在执行 · ${running.humanActionSummary}',
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+      tilePadding: EdgeInsets.zero,
+      children: [
+        for (final call in calls) ToolCard(key: ValueKey(call.id), toolCall: call),
+      ],
+    );
+  }
+}
+
 class ToolCard extends StatefulWidget {
   final ToolCallInfo toolCall;
 
@@ -30,6 +60,36 @@ class _ToolCardState extends State<ToolCard> {
         ),
       );
     }
+  }
+
+  Widget _buildLogPreview(String output) {
+    final lines = const LineSplitter().convert(output);
+    final preview = lines.take(6).join('\n');
+    final truncated = lines.length > 6 || preview.length > 1000;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnsiTerminalView(
+          text: truncated ? '${preview.substring(0, preview.length.clamp(0, 1000))}…' : preview,
+          maxLines: 6,
+        ),
+        if (truncated)
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('执行日志')),
+                body: SafeArea(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: AnsiTerminalView(text: output),
+                  ),
+                ),
+              ),
+            )),
+            child: const Text('查看完整日志'),
+          ),
+      ],
+    );
   }
 
   (IconData, Color) _getCategoryMeta(ToolCategory category) {
@@ -58,6 +118,7 @@ class _ToolCardState extends State<ToolCard> {
     final tool = widget.toolCall;
     final isRunning = tool.isRunning;
     final (icon, accentColor) = _getCategoryMeta(tool.category);
+    final completedColor = tool.hasFailed ? HermesTheme.danger : HermesTheme.accent;
     final categoryName = tool.humanCategoryName;
     final summary = tool.humanActionSummary;
     final hasResult = tool.result != null && tool.result!.trim().isNotEmpty;
@@ -183,21 +244,21 @@ class _ToolCardState extends State<ToolCard> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: HermesTheme.accent.withOpacity(0.1),
+                        color: completedColor.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.check_rounded,
-                              size: 11, color: HermesTheme.accent),
-                          SizedBox(width: 3),
+                          Icon(tool.hasFailed ? Icons.error_outline : Icons.check_rounded,
+                              size: 11, color: completedColor),
+                          const SizedBox(width: 3),
                           Text(
-                            '完成',
+                            tool.hasFailed ? '失败' : '完成',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w500,
-                              color: HermesTheme.accent,
+                              color: completedColor,
                             ),
                           ),
                         ],
@@ -317,15 +378,7 @@ class _ToolCardState extends State<ToolCard> {
                           if (tool.isDiff)
                             DiffCardView(diffText: tool.result!)
                           else
-                            Container(
-                              constraints: const BoxConstraints(maxHeight: 220),
-                              child: SingleChildScrollView(
-                                child: AnsiTerminalView(
-                                  text: tool.result!,
-                                  maxLines: null,
-                                ),
-                              ),
-                            ),
+                            _buildLogPreview(tool.result!),
                         ],
 
                         // 3. 底层 Raw JSON 调试参数 (渐进折叠收纳)

@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
 
 jobs:
   build:
@@ -26,16 +28,13 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: |
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml || true
-          rm -f test/widget_test.dart
-          flutter pub get
+        run: flutter pub get
 
       - name: Analyze code
-        run: flutter analyze || true
+        run: flutter analyze --no-fatal-infos
 
       - name: Run tests
-        run: flutter test || true
+        run: flutter test
 
       - name: Build APK (Release)
         run: flutter build apk --release

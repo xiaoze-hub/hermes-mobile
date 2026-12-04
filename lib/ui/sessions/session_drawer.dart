@@ -14,6 +14,7 @@ class SessionDrawer extends StatefulWidget {
   final Function(HermesSession) onSelectSession;
   final Function(HermesSession)? onSessionRenamed;
   final VoidCallback onNewSession;
+  final bool embedded;
 
   const SessionDrawer({
     super.key,
@@ -22,6 +23,7 @@ class SessionDrawer extends StatefulWidget {
     required this.onSelectSession,
     this.onSessionRenamed,
     required this.onNewSession,
+    this.embedded = false,
   });
 
   @override
@@ -30,6 +32,7 @@ class SessionDrawer extends StatefulWidget {
 
 class _SessionDrawerState extends State<SessionDrawer> {
   final HermesStorage _storage = HermesStorage();
+  final _searchController = TextEditingController();
   List<HermesSession> _sessions = [];
   bool _loading = false;
   String _query = '';
@@ -216,6 +219,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -349,9 +353,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
   Widget build(BuildContext context) {
     final visibleRows = _visibleRows;
 
-    return Drawer(
-      backgroundColor: HermesTheme.background,
-      child: SafeArea(
+    final content = SafeArea(
         child: Column(
           children: [
             // 抽屉头部：中枢信息与刷新
@@ -370,23 +372,14 @@ class _SessionDrawerState extends State<SessionDrawer> {
                         color: Colors.white, size: 18),
                   ),
                   const SizedBox(width: 10),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Hermes Control Hub",
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: HermesTheme.textMain),
-                      ),
-                      Text(
-                        "特工中枢 · 历史会话检索",
-                        style: TextStyle(fontSize: 10, color: HermesTheme.textDim),
-                      ),
-                    ],
+                  const Expanded(
+                    child: Text(
+                      '会话历史',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
                   ),
-                  const Spacer(),
                   IconButton(
                     icon: _loading
                         ? const SizedBox(
@@ -404,12 +397,13 @@ class _SessionDrawerState extends State<SessionDrawer> {
               ),
             ),
 
-            // 新建会话 Hero 按钮
-            Padding(
+            // 新建会话入口也可从手机历史抽屉访问。
+            if (!widget.embedded)
+              Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               child: InkWell(
                 onTap: () {
-                  Navigator.of(context).pop();
+                  if (!widget.embedded) Navigator.of(context).pop();
                   widget.onNewSession();
                 },
                 borderRadius: BorderRadius.circular(12),
@@ -442,6 +436,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
               child: TextField(
+                controller: _searchController,
                 onChanged: _onSearchChanged,
                 decoration: InputDecoration(
                   hintText: '搜索历史指令与会话...',
@@ -461,7 +456,10 @@ class _SessionDrawerState extends State<SessionDrawer> {
                           ? IconButton(
                               icon: const Icon(Icons.close_rounded,
                                   size: 16, color: HermesTheme.textDim),
-                              onPressed: () => _onSearchChanged(''),
+                              onPressed: () {
+                                _searchController.clear();
+                                _onSearchChanged('');
+                              },
                             )
                           : null,
                   filled: true,
@@ -840,7 +838,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                     ),
                                     onTap: () {
                                       HapticFeedback.selectionClick();
-                                      Navigator.of(context).pop();
+                                      if (!widget.embedded) Navigator.of(context).pop();
                                       widget.onSelectSession(session);
                                     },
                                   ),
@@ -876,7 +874,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                     style: TextStyle(fontSize: 10.5, color: HermesTheme.textDim)),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 18, color: HermesTheme.textDim),
                 onTap: () {
-                  Navigator.of(context).pop();
+                  if (!widget.embedded) Navigator.of(context).pop();
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => ProjectsKanbanScreen(
@@ -923,7 +921,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                 trailing: const Icon(Icons.chevron_right_rounded,
                     size: 18, color: HermesTheme.textDim),
                 onTap: () {
-                  Navigator.of(context).pop();
+                  if (!widget.embedded) Navigator.of(context).pop();
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => SystemSettingsScreen(
@@ -936,7 +934,13 @@ class _SessionDrawerState extends State<SessionDrawer> {
             ),
           ],
         ),
-      ),
     );
+    return widget.embedded
+        ? Material(color: HermesTheme.background, child: content)
+        : Drawer(
+            semanticLabel: '会话历史',
+            backgroundColor: HermesTheme.background,
+            child: content,
+          );
   }
 }
