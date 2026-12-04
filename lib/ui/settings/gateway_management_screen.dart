@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../services/hermes_gateway_service.dart';
+import 'model_picker_sheet.dart';
 
 class GatewayManagementScreen extends StatefulWidget {
   final HermesGatewayService gateway;
@@ -13,7 +14,6 @@ class GatewayManagementScreen extends StatefulWidget {
 
 class _GatewayManagementScreenState extends State<GatewayManagementScreen> {
   Map<String, dynamic> _info = {};
-  Map<String, dynamic> _options = {};
   Map<String, dynamic> _update = {};
   bool _loading = true;
   bool _working = false;
@@ -35,14 +35,12 @@ class _GatewayManagementScreenState extends State<GatewayManagementScreen> {
     try {
       final values = await Future.wait([
         widget.gateway.getModelInfo(),
-        widget.gateway.getModelOptions(),
         widget.gateway.checkForUpdate()
       ]);
       if (!mounted) return;
       setState(() {
         _info = values[0];
-        _options = values[1];
-        _update = values[2];
+        _update = values[1];
         _loading = false;
       });
     } catch (e) {
@@ -55,31 +53,20 @@ class _GatewayManagementScreenState extends State<GatewayManagementScreen> {
     }
   }
 
-  List<Map<String, dynamic>> get _models {
-    final providers = _options['providers'];
-    if (providers is! List) return [];
-    return providers.whereType<Map>().expand((p) {
-      final provider = p['slug']?.toString() ?? p['name']?.toString() ?? '';
-      final models = p['models'];
-      if (models is! List) return <Map<String, dynamic>>[];
-      return models.map<Map<String, dynamic>>((m) => {
-            'provider': provider,
-            'model': m is Map
-                ? (m['id'] ?? m['model'] ?? m['name']).toString()
-                : m.toString(),
-            'label': m is Map
-                ? (m['name'] ?? m['id'] ?? m['model']).toString()
-                : m.toString()
-          });
-    }).toList();
-  }
+  Future<void> _showModelPicker(String current) async {
+    final item = await ModelPickerSheet.show(
+      context,
+      gateway: widget.gateway,
+      currentModel: current,
+    );
+    if (item == null || !mounted || '${item.provider}/${item.id}' == current) {
+      return;
+    }
 
-  Future<void> _switchModel(Map<String, dynamic> item) async {
     setState(() => _working = true);
     try {
       await widget.gateway.setModel(
-          provider: item['provider'].toString(),
-          model: item['model'].toString());
+          provider: item.provider, model: item.id);
       if (mounted) {
         setState(() {
           _notice = '模型已切换';
@@ -235,31 +222,14 @@ class _GatewayManagementScreenState extends State<GatewayManagementScreen> {
                     const SizedBox(height: 20),
                     _sectionTitle('模型'),
                     Card(
-                        child: Column(children: [
-                      ListTile(
-                          leading: const Icon(Icons.auto_awesome),
-                          title: const Text('当前模型'),
-                          subtitle: Text(current),
-                          trailing: const Icon(Icons.expand_more)),
-                      const Divider(height: 1),
-                      ..._models.take(40).map((item) {
-                        final selected =
-                            '${item['provider']}/${item['model']}' == current;
-                        return ListTile(
-                            dense: true,
-                            leading: Icon(
-                                selected
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                color: selected ? HermesTheme.accent : null),
-                            title: Text(item['label'].toString()),
-                            subtitle: Text(item['provider'].toString()),
-                            trailing: selected ? const Text('当前') : null,
-                            onTap: _working || selected
-                                ? null
-                                : () => _switchModel(item));
-                      })
-                    ])),
+                      child: ListTile(
+                        leading: const Icon(Icons.auto_awesome),
+                        title: const Text('切换模型'),
+                        subtitle: Text(current),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _working ? null : () => _showModelPicker(current),
+                      ),
+                    ),
                     const SizedBox(height: 20),
                     _sectionTitle('服务维护'),
                     Card(

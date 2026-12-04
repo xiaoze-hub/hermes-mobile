@@ -214,10 +214,19 @@ class HermesGatewayService {
       Map<String, dynamic>.from(
           (await _dio.get('/api/model/info')).data as Map);
 
-  Future<Map<String, dynamic>> getModelOptions() async =>
-      Map<String, dynamic>.from((await _dio.get('/api/model/options',
-              queryParameters: {'include_unconfigured': 1}))
-          .data as Map);
+  Future<Map<String, dynamic>> getModelOptions({bool refresh = false}) async {
+    final response = await _dio.get(
+      '/api/model/options',
+      queryParameters: {
+        'include_unconfigured': 1,
+        if (refresh) 'refresh': 1,
+      },
+      options: refresh
+          ? Options(receiveTimeout: const Duration(seconds: 60))
+          : null,
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 
   Future<Map<String, dynamic>> setModel(
           {required String provider,

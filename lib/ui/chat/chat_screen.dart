@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../models/chat_message.dart';
 import '../../models/session.dart';
 import '../../services/hermes_gateway_service.dart';
+import '../settings/model_picker_sheet.dart';
 import '../sessions/session_drawer.dart';
 import 'chat_input_bar.dart';
 import 'thinking_bubble.dart';
@@ -135,225 +136,29 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _showModelPicker() async {
+    final selected = await ModelPickerSheet.show(
+      context,
+      gateway: widget.gatewayService,
+      currentModel: _currentModel,
+    );
+    if (selected == null || !mounted) return;
+
     try {
-      final result = await widget.gatewayService.getModelOptions();
-      final providers = result['providers'];
-      final options = <Map<String, String>>[];
-      final providerLabels = <String, String>{};
-
-      if (providers is List) {
-        for (final rawProvider in providers.whereType<Map>()) {
-          final provider = (rawProvider['slug'] ??
-                  rawProvider['id'] ??
-                  rawProvider['name'] ??
-                  '')
-              .toString();
-          final providerLabel = (rawProvider['display_name'] ??
-                  rawProvider['label'] ??
-                  rawProvider['name'] ??
-                  provider)
-              .toString();
-          if (provider.isNotEmpty) providerLabels[provider] = providerLabel;
-          final models = rawProvider['models'];
-          if (models is! List) continue;
-          for (final model in models) {
-            final id = model is Map
-                ? (model['id'] ?? model['model'] ?? model['name']).toString()
-                : model.toString();
-            final label = model is Map
-                ? (model['name'] ?? model['id'] ?? model['model']).toString()
-                : id;
-            if (provider.isNotEmpty && id.isNotEmpty) {
-              options.add({
-                'provider': provider,
-                'providerLabel': providerLabel,
-                'id': id,
-                'label': label,
-              });
-            }
-          }
-        }
-      }
-
-      if (!mounted) return;
-      if (options.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('网关暂未返回可用模型列表')),
-        );
-        return;
-      }
-
-      final searchController = TextEditingController();
-      final selected = await showModalBottomSheet<Map<String, String>>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: HermesTheme.surfaceElevated,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (sheetContext) => StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            final query = searchController.text.trim().toLowerCase();
-            final groups = <String, List<Map<String, String>>>{};
-            for (final opt in options) {
-              final matches = query.isEmpty ||
-                  [opt['provider'], opt['providerLabel'], opt['id'], opt['label']]
-                      .any((v) => v!.toLowerCase().contains(query));
-              if (matches) {
-                groups.putIfAbsent(opt['provider']!, () => []).add(opt);
-              }
-            }
-
-            return SafeArea(
-              child: SizedBox(
-                height: MediaQuery.of(sheetContext).size.height * 0.78,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 10),
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: HermesTheme.border,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.auto_awesome_rounded, size: 20, color: HermesTheme.accent),
-                          const SizedBox(width: 8),
-                          const Text(
-                            '切换执行模型',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${groups.values.fold<int>(0, (sum, m) => sum + m.length)} 个可用',
-                            style: const TextStyle(fontSize: 12, color: HermesTheme.textDim),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                      child: TextField(
-                        controller: searchController,
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: InputDecoration(
-                          hintText: '搜索模型名称或厂商 (如 claude, gpt, deepseek)...',
-                          prefixIcon: const Icon(Icons.search_rounded, size: 18, color: HermesTheme.textDim),
-                          suffixIcon: searchController.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  icon: const Icon(Icons.close_rounded, size: 16),
-                                  onPressed: () {
-                                    searchController.clear();
-                                    setSheetState(() {});
-                                  },
-                                ),
-                          filled: true,
-                          fillColor: HermesTheme.surfaceLight,
-                        ),
-                        style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
-                      ),
-                    ),
-                    Expanded(
-                      child: groups.isEmpty
-                          ? const Center(
-                              child: Text('无匹配模型', style: TextStyle(color: HermesTheme.textDim)),
-                            )
-                          : ListView(
-                              padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
-                              children: groups.entries.map((entry) {
-                                final label = providerLabels[entry.key] ?? entry.key;
-                                final currentProvider = _currentModel.split('/').first;
-
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  decoration: BoxDecoration(
-                                    color: HermesTheme.surface,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: HermesTheme.borderSubtle),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: ExpansionTile(
-                                    key: PageStorageKey('provider-${entry.key}'),
-                                    initiallyExpanded: query.isNotEmpty || currentProvider == entry.key,
-                                    leading: CircleAvatar(
-                                      radius: 14,
-                                      backgroundColor: HermesTheme.surfaceLight,
-                                      child: Text(
-                                        label.isNotEmpty ? label[0].toUpperCase() : 'M',
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: HermesTheme.accent),
-                                      ),
-                                    ),
-                                    title: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-                                    subtitle: Text('${entry.value.length} 个模型 · ${entry.key}', style: const TextStyle(fontSize: 11, color: HermesTheme.textDim)),
-                                    children: entry.value.map((opt) {
-                                      final isCurrent = '${opt['provider']}/${opt['id']}' == _currentModel;
-                                      return ListTile(
-                                        dense: true,
-                                        contentPadding: const EdgeInsets.only(left: 48, right: 14),
-                                        leading: Icon(
-                                          isCurrent ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                          size: 16,
-                                          color: isCurrent ? HermesTheme.accent : HermesTheme.textDim,
-                                        ),
-                                        title: Text(
-                                          opt['label']!,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                                            color: isCurrent ? HermesTheme.accent : HermesTheme.textMain,
-                                          ),
-                                        ),
-                                        subtitle: opt['label'] == opt['id']
-                                            ? null
-                                            : Text(opt['id']!, style: const TextStyle(fontSize: 11, color: HermesTheme.textDim)),
-                                        trailing: isCurrent
-                                            ? Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: HermesTheme.accent.withOpacity(0.15),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                ),
-                                                child: const Text('当前使用', style: TextStyle(fontSize: 10, color: HermesTheme.accent)),
-                                              )
-                                            : null,
-                                        onTap: () => Navigator.pop(sheetContext, opt),
-                                      );
-                                    }).toList(),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+      await widget.gatewayService.setModel(
+        provider: selected.provider,
+        model: selected.id,
       );
-
-      searchController.dispose();
-      if (selected == null || !mounted) return;
-
-      await widget.gatewayService.setModel(provider: selected['provider']!, model: selected['id']!);
       await _loadCurrentModel();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已切换执行模型为: ${selected['label']}')),
+          SnackBar(content: Text('已切换执行模型为: ${selected.label}')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('模型切换失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('模型切换失败: $e')),
+        );
       }
     }
   }

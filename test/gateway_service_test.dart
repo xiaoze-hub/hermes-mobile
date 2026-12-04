@@ -20,6 +20,25 @@ void main() {
     await server.close(force: true);
   });
 
+  test('refreshes the model catalog only when explicitly requested', () async {
+    final requests = <Uri>[];
+    server.listen((request) async {
+      requests.add(request.uri);
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({'providers': []}));
+      await request.response.close();
+    });
+
+    await service.getModelOptions();
+    await service.getModelOptions(refresh: true);
+
+    expect(requests.map((uri) => uri.path),
+        ['/api/model/options', '/api/model/options']);
+    expect(requests.first.queryParameters, {'include_unconfigured': '1'});
+    expect(requests.last.queryParameters,
+        {'include_unconfigured': '1', 'refresh': '1'});
+  });
+
   test('reads wrapped history and requests the latest page', () async {
     final requestDone = Completer<void>();
     server.listen((request) async {
