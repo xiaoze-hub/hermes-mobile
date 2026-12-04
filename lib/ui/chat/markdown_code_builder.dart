@@ -34,48 +34,39 @@ class HermesRichMarkdownView extends StatelessWidget {
   List<_MarkdownSegment> _parseSegments(String raw) {
     if (raw.isEmpty) return const [];
     final segments = <_MarkdownSegment>[];
-    final lines = raw.split('\n');
     final buffer = StringBuffer();
-    bool inCode = false;
-    String codeLang = '';
+    final fence = RegExp(r'^ {0,3}(`{3,}|~{3,})(.*)$');
+    String? openFence;
+    var codeLang = '';
 
-    for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      final trimmed = line.trimLeft();
-      if (trimmed.startsWith('```')) {
-        if (!inCode) {
-          if (buffer.isNotEmpty) {
-            segments.add(_MarkdownSegment(
-              isCodeBlock: false,
-              content: buffer.toString().trimRight(),
-            ));
-            buffer.clear();
-          }
-          inCode = true;
-          codeLang = trimmed.substring(3).trim();
-        } else {
-          segments.add(_MarkdownSegment(
-            isCodeBlock: true,
-            language: codeLang,
-            content: buffer.toString().replaceFirst(RegExp(r'\n$'), ''),
-          ));
-          buffer.clear();
-          inCode = false;
-          codeLang = '';
-        }
+    void addSegment() {
+      if (buffer.isNotEmpty) {
+        segments.add(_MarkdownSegment(
+          isCodeBlock: openFence != null,
+          language: codeLang,
+          content: buffer.toString().replaceFirst(RegExp(r'\n$'), ''),
+        ));
+        buffer.clear();
+      }
+    }
+
+    for (final line in raw.split('\n')) {
+      final delimiter = fence.firstMatch(line);
+      if (delimiter != null && openFence == null) {
+        addSegment();
+        openFence = delimiter[1];
+        codeLang = delimiter[2]!.trim().split(RegExp(r'\s+')).first;
+      } else if (delimiter != null && openFence != null &&
+          delimiter[1]!.startsWith(openFence) && delimiter[2]!.trim().isEmpty) {
+        addSegment();
+        openFence = null;
+        codeLang = '';
       } else {
         buffer.writeln(line);
       }
     }
 
-    if (buffer.isNotEmpty) {
-      segments.add(_MarkdownSegment(
-        isCodeBlock: inCode,
-        language: codeLang,
-        content: buffer.toString().replaceFirst(RegExp(r'\n$'), ''),
-      ));
-    }
-
+    addSegment();
     return segments;
   }
 
@@ -206,6 +197,7 @@ class _InteractiveCodeBlockCard extends StatefulWidget {
 
 class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
   bool _copied = false;
+  bool _wrapCode = false;
 
   bool get _isShellLike {
     final lang = widget.language.toLowerCase();
@@ -232,30 +224,45 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
     height: 1.5,
   );
 
+  Widget _code({required bool wrap}) {
+    final text = SelectableText(widget.code, style: _codeStyle);
+    if (wrap) return Padding(padding: const EdgeInsets.all(12), child: text);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.all(12),
+      child: text,
+    );
+  }
+
   void _showFullCode(String language) {
+    var wrap = _wrapCode;
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (context) => Scaffold(
-        appBar: AppBar(
-          title: Text(language),
-          actions: [
-            IconButton(
-              tooltip: '复制代码',
-              icon: const Icon(Icons.copy_outlined),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: widget.code));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已复制代码')),
-                );
-              },
-            ),
-          ],
-        ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+      builder: (_) => StatefulBuilder(
+        builder: (context, setPreviewState) => Scaffold(
+          appBar: AppBar(
+            title: Text(language),
+            actions: [
+              IconButton(
+                tooltip: wrap ? '关闭自动换行' : '开启自动换行',
+                icon: Icon(wrap ? Icons.wrap_text : Icons.notes),
+                onPressed: () => setPreviewState(() => wrap = !wrap),
+              ),
+              IconButton(
+                tooltip: '复制代码',
+                icon: const Icon(Icons.copy_outlined),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: widget.code));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('已复制代码')),
+                  );
+                },
+              ),
+            ],
+          ),
+          body: SafeArea(
             child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SelectableText(widget.code, style: _codeStyle),
+              padding: const EdgeInsets.all(4),
+              child: _code(wrap: wrap),
             ),
           ),
         ),
@@ -298,6 +305,8 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
                   onSelected: (action) {
                     if (action == 'preview') {
                       _showFullCode(language);
+                    } else if (action == 'wrap') {
+                      setState(() => _wrapCode = !_wrapCode);
                     } else {
                       widget.onStageCommand?.call(
                         '请在终端执行以下命令并汇报结果：\n~~~bash\n${widget.code.trim()}\n~~~',
@@ -306,6 +315,9 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: 'preview', child: Text('全屏预览')),
+                    CheckedPopupMenuItem(
+                      value: 'wrap', checked: _wrapCode, child: const Text('自动换行'),
+                    ),
                     if (_isShellLike && widget.onStageCommand != null && widget.code.trim().isNotEmpty)
                       const PopupMenuItem(value: 'draft', child: Text('填入输入框')),
                   ],
@@ -314,11 +326,7 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
             ),
           ),
           const Divider(),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(12),
-            child: SelectableText(widget.code, style: _codeStyle),
-          ),
+          _code(wrap: _wrapCode),
         ],
       ),
     );

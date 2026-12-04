@@ -211,7 +211,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
     Color orbColor;
     switch (_state) {
       case LiveVoiceState.ready:
-        orbColor = const Color(0xFF6366F1);
+        orbColor = HermesTheme.primary;
         break;
       case LiveVoiceState.listening:
         orbColor = HermesTheme.accent;
@@ -220,12 +220,12 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
         orbColor = HermesTheme.warning;
         break;
       case LiveVoiceState.speaking:
-        orbColor = const Color(0xFF38BDF8);
+        orbColor = HermesTheme.textMuted;
         break;
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF07090F),
+      backgroundColor: HermesTheme.background,
       body: SafeArea(
         child: Stack(
           children: [
@@ -336,7 +336,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                               colors: [
                                 orbColor,
                                 orbColor.withOpacity(0.7),
-                                const Color(0xFF1E1B4B),
+                                HermesTheme.surfaceLight,
                               ],
                             ),
                             boxShadow: [
@@ -396,7 +396,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                           color: _state == LiveVoiceState.listening
                               ? HermesTheme.accent
                               : (_state == LiveVoiceState.speaking
-                                  ? const Color(0xFF38BDF8)
+                                  ? HermesTheme.textMuted
                                   : HermesTheme.textMain),
                         ),
                       ),
@@ -423,7 +423,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                       IconButton.filled(
                         style: IconButton.styleFrom(
                           backgroundColor: orbColor,
-                          foregroundColor: Colors.white,
+                          foregroundColor: HermesTheme.onPrimary,
                           minimumSize: const Size(64, 64),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
                         ),

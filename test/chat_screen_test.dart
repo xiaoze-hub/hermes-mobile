@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_mobile/core/theme.dart';
 import 'package:hermes_mobile/models/session.dart';
 import 'package:hermes_mobile/services/hermes_gateway_service.dart';
 import 'package:hermes_mobile/ui/chat/chat_screen.dart';
+import 'package:hermes_mobile/ui/chat/chat_reply_reader.dart';
 import 'package:hermes_mobile/ui/chat/markdown_code_builder.dart';
 import 'package:hermes_mobile/ui/chat/session_tab_strip.dart';
 import 'package:hermes_mobile/ui/chat/tool_card.dart';
@@ -14,7 +16,10 @@ import 'package:hermes_mobile/ui/sessions/session_drawer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _ChatGateway extends HermesGatewayService {
-  _ChatGateway() : super(serverUrl: 'https://example.test', token: '');
+  _ChatGateway(this.historySize)
+      : super(serverUrl: 'https://example.test', token: '');
+
+  final int historySize;
 
   final _status = StreamController<ConnectionStatus>.broadcast();
   final events = StreamController<Map<String, dynamic>>.broadcast();
@@ -44,6 +49,17 @@ class _ChatGateway extends HermesGatewayService {
   Future<Map<String, dynamic>> getModelInfo() async => {};
 
   @override
+  Future<Map<String, dynamic>> getModelOptions({bool refresh = false}) async =>
+      {
+        'providers': [
+          {
+            'slug': 'test',
+            'models': ['test-model']
+          },
+        ],
+      };
+
+  @override
   Future<List<Map<String, dynamic>>> getPendingApprovals(
           String sessionId) async =>
       [];
@@ -55,8 +71,11 @@ class _ChatGateway extends HermesGatewayService {
     int offset = 0,
   }) async {
     historyReads++;
-    return List.generate(38, (index) {
-      final latest = index == 37 && sessionId == 'one';
+    final end = (historySize - offset).clamp(0, historySize);
+    final start = (end - limit).clamp(0, end);
+    return List.generate(end - start, (row) {
+      final index = start + row;
+      final latest = index == historySize - 1 && sessionId == 'one';
       return {
         'id': '$sessionId-$index',
         'role': 'assistant',
@@ -114,15 +133,16 @@ void main() {
       find.byWidgetPredicate((widget) => widget is ListView && widget.reverse);
 
   Future<_ChatGateway> openChat(WidgetTester tester,
-      {double width = 400, double textScale = 1}) async {
+      {double width = 400, double textScale = 1, int historySize = 38}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 840);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
-    final gateway = _ChatGateway();
+    final gateway = _ChatGateway(historySize);
     addTearDown(gateway.dispose);
     await tester.pumpWidget(MaterialApp(
+      theme: HermesTheme.darkTheme,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -159,6 +179,7 @@ void main() {
     expect(previousOffset, greaterThan(120));
 
     final tabs = find.byType(SessionTabStrip);
+    expect(tabs, findsNothing);
     expect(find.descendant(of: tabs, matching: find.text('会话二')), findsNothing);
     await tester.tap(find.byTooltip('会话历史'));
     await tester.pumpAndSettle();
@@ -176,6 +197,88 @@ void main() {
     await tester.tap(find.text('返回最新'));
     await tester.pumpAndSettle();
     expect(tester.widget<ListView>(messages).controller!.offset, 0);
+  });
+
+  testWidgets('search can fetch older messages and jump to an off-screen match',
+      (tester) async {
+    final gateway = await openChat(tester, historySize: 105);
+    expect(find.text('历史记录 one 2', findRichText: true), findsNothing);
+    await tester.tap(find.byTooltip('会话内搜索'));
+    await tester.pumpAndSettle();
+    final query = find.widgetWithText(TextField, '搜索当前会话');
+    await tester.enterText(query, 'one 2\u0020一段');
+    await tester.pumpAndSettle();
+    expect(find.text('已加载的消息中没有匹配项'), findsOneWidget);
+    await tester.tap(find.text('搜索更早消息'));
+    await tester.pumpAndSettle();
+    expect(gateway.historyReads, 2);
+    await tester.tap(find.textContaining('历史记录 one 2 一段'));
+    await tester.pumpAndSettle();
+    expect(query, findsNothing);
+    expect(find.text('历史记录 one 2', findRichText: true).hitTestable(),
+        findsOneWidget);
+    expect(find.text('返回最新'), findsOneWidget);
+  });
+
+  testWidgets(
+      'reply outline jumps to a section and ignores headings inside code',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: HermesTheme.darkTheme,
+      home: ChatReplyReader(
+          content:
+              '# 第一节\n\n${'段落内容\n\n' * 40}```bash\n# 代码注释\n```\n\n## 第二节\n\n${'第二节内容\n\n' * 20}'),
+    ));
+    await tester.tap(find.byTooltip('回复目录'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(PopupMenuItem<int>, '代码注释'), findsNothing);
+    await tester.tap(find.widgetWithText(PopupMenuItem<int>, '第二节'));
+    await tester.pumpAndSettle();
+    expect(find.text('第二节', findRichText: true).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('inline code can switch from horizontal scrolling to wrapping',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: HermesTheme.darkTheme,
+      home: Scaffold(
+          body: Center(
+              child: SizedBox(
+        width: 300,
+        child: HermesRichMarkdownView(
+            data: '~~~bash\n${'long_code ' * 30}\n~~~', isStreaming: false),
+      ))),
+    ));
+    final horizontal = find.byWidgetPredicate((widget) =>
+        widget is SingleChildScrollView &&
+        widget.scrollDirection == Axis.horizontal);
+    expect(horizontal, findsOneWidget);
+    await tester.tap(find.byTooltip('代码操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '自动换行'));
+    await tester.pumpAndSettle();
+    expect(horizontal, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing the model picker returns to the same reading position',
+      (tester) async {
+    await openChat(tester);
+    await tester.drag(messages, const Offset(0, 530));
+    await tester.pumpAndSettle();
+    final offset = tester.widget<ListView>(messages).controller!.offset;
+    final title =
+        find.descendant(of: find.byType(AppBar), matching: find.text('会话一'));
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '切换'));
+    await tester.pumpAndSettle();
+    expect(find.text('切换执行模型'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('切换执行模型'), findsNothing);
+    expect(tester.widget<ListView>(messages).controller!.offset,
+        closeTo(offset, 1));
   });
 
   testWidgets('answer precedes tool summary and code actions stage a draft',

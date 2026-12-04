@@ -341,7 +341,7 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
         statusColor = HermesTheme.warning;
         break;
       case KanbanStatus.done:
-        statusColor = const Color(0xFF38BDF8);
+        statusColor = HermesTheme.textMuted;
         break;
     }
 

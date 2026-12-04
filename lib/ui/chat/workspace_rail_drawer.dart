@@ -110,7 +110,7 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF0C101C),
+      backgroundColor: HermesTheme.background,
       width: MediaQuery.of(context).size.width * 0.88,
       child: SafeArea(
         child: Column(
@@ -230,7 +230,7 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
             margin: const EdgeInsets.fromLTRB(10, 4, 10, 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF070A12),
+              color: HermesTheme.background,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: HermesTheme.borderSubtle),
             ),
@@ -420,7 +420,7 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: const BoxDecoration(
-                  color: Color(0xFF141A2B),
+                  color: HermesTheme.surface,
                   borderRadius:
                       BorderRadius.vertical(top: Radius.circular(9)),
                 ),

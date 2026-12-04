@@ -2,62 +2,54 @@ import 'package:flutter/material.dart';
 
 /// Hermes 的颜色和组件样式。
 class HermesTheme {
-  // 深空黑曜石阶梯背景 (Warm Obsidian & Slate Hierarchy)
-  static const Color background = Color(0xFF0C0F17);     // 纯粹底色
-  static const Color surface = Color(0xFF141926);        // 容器卡片底色
-  static const Color surfaceLight = Color(0xFF1D2436);   // 高亮控制表面
-  static const Color surfaceElevated = Color(0xFF222B40);// 浮层与弹窗
-  static const Color surfaceGlass = Color(0xF0141926);   // 毛玻璃半透底色
+  static const Color background = Color(0xFF1A1918);
+  static const Color surface = Color(0xFF262320);
+  static const Color surfaceLight = Color(0xFF2D2925);
+  static const Color surfaceElevated = Color(0xFF322E2A);
+  static const Color surfaceGlass = surface;
+  static const Color userMessageBackground = Color(0xFF322E2A);
 
-  static const Color userMessageBackground = Color(0xFF2B2945);
+  static const Color primary = Color(0xFFA8B6A0);
+  static const Color primaryLight = Color(0xFFBECAB7);
+  static const Color onPrimary = Color(0xFF232820);
+  static const Color accent = Color(0xFFA6B79A);
+  static const Color warning = Color(0xFFD5B579);
+  static const Color danger = Color(0xFFEDA498);
+  static const Color cyan = Color(0xFFB0BCBE);
 
-  // 先进品牌与功能状态色
-  static const Color primary = Color(0xFF6366F1);        // Hermes 主题紫
-  static const Color primaryLight = Color(0xFF818CF8);   // 高亮淡紫
-  static const Color primaryDark = Color(0xFF4F46E5);    // 渐变深紫
-  static const Color accent = Color(0xFF10B981);         // 翡翠终端绿 (Connected / Shell)
-  static const Color warning = Color(0xFFF59E0B);        // 思考脉冲金 (Thinking / Running)
-  static const Color danger = Color(0xFFEF4444);         // 告警绯红 (OOM / Error)
-  static const Color cyan = Color(0xFF38BDF8);           // 柔和天蓝 (Telemetry)
+  static const Color textMain = Color(0xFFE9E4DD);
+  static const Color textMuted = Color(0xFFC9C0B6);
+  static const Color textDim = Color(0xFFB9B0A6);
 
-  // 文字分级系统
-  static const Color textMain = Color(0xFFF8FAFC);       // 一级正文
-  static const Color textMuted = Color(0xFFB0BED0);      // 二级描述
-  static const Color textDim = Color(0xFF96A5BB);        // 三级注脚/时间戳
+  static const Color border = Color(0xFF3A3530);
+  static const Color borderSubtle = Color(0xFF403A34);
+  static const Color borderHighlight = Color(0xFF625A51);
 
-  // 极细边界线 (1px Fine Border)
-  static const Color border = Color(0xFF1E283E);
-  static const Color borderSubtle = Color(0xFF26334D);
-  static const Color borderHighlight = Color(0xFF3B4D73);
-
-  // 氛围光效 (Atmospheric Glow)
   static const BoxShadow primaryGlow = BoxShadow(
-    color: Color(0x336366F1),
-    blurRadius: 16,
-    spreadRadius: -2,
-    offset: Offset(0, 4),
+    color: Color(0x19000000),
+    blurRadius: 12,
+    offset: Offset(0, 3),
   );
 
   static const BoxShadow elevation1 = BoxShadow(
-    color: Color(0x22000000),
+    color: Color(0x26000000),
     blurRadius: 8,
     offset: Offset(0, 2),
   );
 
   static const BoxShadow thinkingGlow = BoxShadow(
-    color: Color(0x22F59E0B),
-    blurRadius: 12,
-    spreadRadius: -2,
+    color: Color(0x15D5B579),
+    blurRadius: 8,
   );
 
   static const LinearGradient userBubbleGradient = LinearGradient(
-    colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
+    colors: [Color(0xFF465042), Color(0xFF394337)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient assistantBubbleGradient = LinearGradient(
-    colors: [Color(0xFF1E273C), Color(0xFF161C2C)],
+    colors: [surfaceLight, surface],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -69,14 +61,21 @@ class HermesTheme {
       primaryColor: primary,
       colorScheme: const ColorScheme.dark(
         primary: primary,
+        onPrimary: onPrimary,
         secondary: accent,
+        onSecondary: onPrimary,
         surface: surface,
         onSurface: textMain,
         error: danger,
+        onError: onPrimary,
+        onSurfaceVariant: textMuted,
+        outline: borderHighlight,
+        outlineVariant: border,
+        surfaceTint: Colors.transparent,
       ),
       fontFamily: 'sans-serif',
       appBarTheme: const AppBarTheme(
-        backgroundColor: surfaceGlass,
+        backgroundColor: background,
         elevation: 0,
         centerTitle: false,
         scrolledUnderElevation: 0,
@@ -86,6 +85,17 @@ class HermesTheme {
           fontWeight: FontWeight.w600,
           letterSpacing: 0.2,
         ),
+      ),
+      canvasColor: background,
+      dialogBackgroundColor: surfaceElevated,
+      popupMenuTheme: const PopupMenuThemeData(
+        color: surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: surfaceElevated,
+        modalBackgroundColor: surfaceElevated,
+        surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardTheme(
         color: surface,
@@ -103,7 +113,8 @@ class HermesTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surfaceLight,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: border),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:scroll_to_index/scroll_to_index.dart';
 import '../../core/storage.dart';
 import '../../core/theme.dart';
 import '../../models/chat_message.dart';
@@ -10,6 +11,9 @@ import '../../models/session.dart';
 import '../../services/hermes_gateway_service.dart';
 import '../settings/model_picker_sheet.dart';
 import '../sessions/session_drawer.dart';
+import '../hermes_sheet.dart';
+import 'chat_reply_reader.dart';
+import 'chat_search_sheet.dart';
 import 'chat_conversation_layout.dart';
 import 'chat_stream_buffer.dart';
 import 'chat_input_bar.dart';
@@ -40,7 +44,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<ChatMessage> _messages = [];
   final _localDelivery = <String, List<ChatMessage>>{};
   bool _recoverAfterDisconnect = false;
-  final ScrollController _scrollController = ScrollController(keepScrollOffset: false);
+  var _scrollController = AutoScrollController(keepScrollOffset: false);
+  AutoScrollController? _searchJumpController;
   final HermesStorage _storage = HermesStorage();
 
   late String _storageScope = _currentGatewayScope;
@@ -90,6 +95,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _loadingOlder = false;
   bool _hasOlder = false;
   bool _followLatest = true;
+  bool _sessionSearchOpen = false;
+  ChatMessage? _searchTarget;
   int _historyRequest = 0;
   int _historyOffset = 0;
   bool _refreshWhenFollowing = false;
@@ -288,6 +295,11 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     }
     final reading = _readingPositions.remove(session.id);
+    if (previousId != session.id && identical(_searchJumpController, _scrollController)) {
+      final previousController = _scrollController;
+      _scrollController = AutoScrollController(keepScrollOffset: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => previousController.dispose());
+    }
     _streamBuffer.clear();
     setState(() {
       _activeSession = session;
@@ -303,6 +315,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _historyOffset = reading?.historyOffset ?? 0;
       _hasOlder = reading?.hasOlder ?? false;
       _followLatest = reading == null;
+      _searchTarget = null;
       _refreshWhenFollowing = false;
     });
 
@@ -649,10 +662,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
       final hasLiveEdits = wasStreaming || _isCurrentlyStreaming ||
           !identical(lastMessage, _messages.lastOrNull);
-      if (!_followLatest || (hasLiveEdits && _historyOffset > 0)) {
+      if (_sessionSearchOpen || !_followLatest || (hasLiveEdits && _historyOffset > 0)) {
         setState(() {
           _loadingHistory = false;
-          _refreshWhenFollowing = !_followLatest;
+          _refreshWhenFollowing = _sessionSearchOpen || !_followLatest;
         });
         return true;
       }
@@ -691,10 +704,10 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _loadOlder() async {
+  Future<bool> _loadOlder({bool notifyFailure = true}) async {
     final session = _activeSession;
     if (session == null || _loadingOlder || !_hasOlder || _messages.isEmpty) {
-      return;
+      return false;
     }
 
     final request = _historyRequest;
@@ -704,23 +717,83 @@ class _ChatScreenState extends State<ChatScreen> {
         session.id,
         offset: _historyOffset,
       );
-      if (!_isCurrentHistory(session.id, request)) return;
+      if (!_isCurrentHistory(session.id, request)) return false;
       final messages = _parseHistory(rows);
       setState(() {
         _messages.insertAll(0, messages);
         _historyOffset += rows.length;
         _hasOlder = rows.length >= 100;
       });
+      return true;
     } catch (_) {
-      if (mounted && _isCurrentHistory(session.id, request)) {
+      if (notifyFailure && mounted && _isCurrentHistory(session.id, request)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('加载更早的消息失败，请重试')),
         );
       }
+      return false;
     } finally {
       if (_isCurrentHistory(session.id, request)) {
         setState(() => _loadingOlder = false);
         _refreshAtLatestIfNeeded();
+      }
+    }
+  }
+
+  Future<void> _showChatSearch() async {
+    final session = _activeSession?.id;
+    final scope = _storageScope;
+    if (_sessionSearchOpen || session == null || _messages.isEmpty) return;
+
+    ChatSearchHistory history() => (
+          messages: List.of(_messages),
+          hasOlder: _hasOlder,
+        );
+    _sessionSearchOpen = true;
+    final selected = await showHermesSheet<ChatMessage>(
+      context,
+      (_) => ChatSearchSheet(
+        history: history(),
+        loadOlder: () async {
+          if (scope != _storageScope || _activeSession?.id != session) {
+            return null;
+          }
+          return await _loadOlder(notifyFailure: false) ? history() : null;
+        },
+      ),
+    );
+    _sessionSearchOpen = false;
+    if (!mounted || scope != _storageScope || _activeSession?.id != session) {
+      return;
+    }
+    if (selected == null) {
+      _refreshAtLatestIfNeeded();
+      return;
+    }
+
+    setState(() {
+      _searchTarget = selected;
+      _followLatest = false;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted ||
+        scope != _storageScope ||
+        _activeSession?.id != session ||
+        !_scrollController.hasClients) return;
+
+    final row = _messages.indexOf(selected);
+    if (row >= 0) {
+      final controller = _scrollController;
+      _searchJumpController = controller;
+      try {
+        await controller.scrollToIndex(
+          _messages.length - 1 - row,
+          preferPosition: AutoScrollPosition.middle,
+        );
+      } finally {
+        if (identical(_searchJumpController, controller)) {
+          _searchJumpController = null;
+        }
       }
     }
   }
@@ -829,7 +902,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Row(
                   children: [
                     const Icon(Icons.hub_rounded,
-                        color: Color(0xFFC084FC), size: 20),
+                        color: HermesTheme.textMuted, size: 20),
                     const SizedBox(width: 8),
                     const Text(
                       '子智能体与后台任务实时监控舱',
@@ -878,7 +951,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               focusTask != null && task.id == focusTask.id;
                           final statusColor = task.isCompleted
                               ? HermesTheme.accent
-                              : const Color(0xFFC084FC);
+                              : HermesTheme.textMuted;
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12),
@@ -953,7 +1026,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF090D16),
+                                      color: HermesTheme.background,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                           color: HermesTheme.borderSubtle),
@@ -963,7 +1036,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                       style: const TextStyle(
                                         fontFamily: 'monospace',
                                         fontSize: 11.5,
-                                        color: Color(0xFFE2E8F0),
+                                        color: HermesTheme.textMain,
                                         height: 1.4,
                                       ),
                                     ),
@@ -1516,13 +1589,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _setFollowLatest(bool follow) {
     if (_followLatest == follow) return;
-    setState(() => _followLatest = follow);
+    setState(() {
+      _followLatest = follow;
+      if (follow) _searchTarget = null;
+    });
     _refreshAtLatestIfNeeded();
   }
 
   void _refreshAtLatestIfNeeded() {
     final sessionId = _activeSession?.id;
-    if (_followLatest &&
+    if (!_sessionSearchOpen && _followLatest &&
         _refreshWhenFollowing &&
         sessionId != null &&
         !_loadingOlder) {
@@ -1577,7 +1653,9 @@ class _ChatScreenState extends State<ChatScreen> {
         .catchError((_) {});
   }
 
-  List<PopupMenuEntry<String>> _messageMenu(bool canRegenerate) => [
+  List<PopupMenuEntry<String>> _messageMenu(ChatMessage message, bool canRegenerate) => [
+        if (message.role == MessageRole.assistant)
+          const PopupMenuItem(value: 'read', child: Text('阅读全文')),
         const PopupMenuItem(value: 'quote', child: Text('引用追问')),
         const PopupMenuItem(value: 'share', child: Text('分享')),
         if (canRegenerate)
@@ -1585,7 +1663,11 @@ class _ChatScreenState extends State<ChatScreen> {
       ];
 
   Future<void> _handleMessageAction(ChatMessage message, String action) async {
-    if (action == 'quote') {
+    if (action == 'read') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ChatReplyReader(content: message.content),
+      ));
+    } else if (action == 'quote') {
       final id = _activeSession?.id;
       if (id == null) return;
       final snippet = message.content.trim();
@@ -1618,7 +1700,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final sessionId = _activeSession?.id;
     final action = await showMenu<String>(
       context: context,
-      items: _messageMenu(canRegenerate),
+      items: _messageMenu(message, canRegenerate),
       position: RelativeRect.fromSize(anchor & Size.zero, overlay.size),
     );
     if (mounted && action != null && sessionId == _activeSession?.id) {
@@ -1665,7 +1747,7 @@ class _ChatScreenState extends State<ChatScreen> {
           PopupMenuButton<String>(
             tooltip: '消息操作',
             icon: const Icon(Icons.more_horiz_rounded, size: 20),
-            itemBuilder: (_) => _messageMenu(canRegenerate),
+            itemBuilder: (_) => _messageMenu(message, canRegenerate),
             onSelected: (action) => _handleMessageAction(message, action),
           ),
         ],
@@ -1873,32 +1955,16 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  void _showSessionInfoAndModelSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: HermesTheme.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+  Future<void> _showSessionInfoAndModelSheet() async {
+    final openModelPicker = await showHermesSheet<bool>(
+      context,
+      (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: HermesTheme.borderSubtle,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
               Row(
                 children: [
                   Expanded(
@@ -1977,10 +2043,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         visualDensity: VisualDensity.compact,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _showModelPicker();
-                      },
+                      onPressed: () => Navigator.pop(ctx, true),
                       child: const Text('切换', style: TextStyle(fontSize: 12, color: HermesTheme.accent)),
                     ),
                   ],
@@ -2055,7 +2118,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                         child: const Column(
                           children: [
-                            Icon(Icons.graphic_eq_rounded, color: Color(0xFF38BDF8), size: 20),
+                            Icon(Icons.graphic_eq_rounded, color: HermesTheme.textMuted, size: 20),
                             SizedBox(height: 4),
                             Text('Live 实时语音', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
                           ],
@@ -2105,7 +2168,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                         child: const Column(
                           children: [
-                            Icon(Icons.query_stats_rounded, color: Color(0xFFC084FC), size: 20),
+                            Icon(Icons.query_stats_rounded, color: HermesTheme.textMuted, size: 20),
                             SizedBox(height: 4),
                             Text('算力开销大盘', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
                           ],
@@ -2158,6 +2221,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
     );
+    if (mounted && openModelPicker == true) await _showModelPicker();
   }
 
   Widget _buildEmptyWelcomeState() {
@@ -2174,7 +2238,7 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       (
         icon: Icons.layers_rounded,
-        color: const Color(0xFF38BDF8),
+        color: HermesTheme.textMuted,
         title: '容器与服务诊断',
         subtitle: '排查 Docker 容器状态与异常日志',
         onTap: () => _sendMessageWithAttachments(
@@ -2191,7 +2255,7 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       (
         icon: Icons.graphic_eq_rounded,
-        color: const Color(0xFFC084FC),
+        color: HermesTheme.textMuted,
         title: 'Live 实时语音',
         subtitle: '开启全双工拟人语音特工对话',
         onTap: _openLiveVoice,
@@ -2305,7 +2369,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 900;
+    final compact = width < 390;
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: HermesTheme.background,
@@ -2363,6 +2429,12 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
 
           IconButton(
+            tooltip: '会话内搜索',
+            icon: const Icon(Icons.search_rounded, size: 21),
+            onPressed: _messages.isEmpty ? null : _showChatSearch,
+          ),
+          if (!compact)
+            IconButton(
             tooltip: '工作区',
             icon: const Icon(Icons.developer_board_outlined, size: 21),
             onPressed: _activeSession == null ? null : () {
@@ -2382,6 +2454,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 _openProjectsKanban();
               } else if (val == 'usage') {
                 _openUsageSpend();
+              } else if (val == 'workspace') {
+                _scaffoldKey.currentState?.openEndDrawer();
               } else if (val == 'model') {
                 _showModelPicker();
               } else if (val == 'rename') {
@@ -2407,13 +2481,16 @@ class _ChatScreenState extends State<ChatScreen> {
                 );
               }
             },
-            itemBuilder: (context) => const [
+            itemBuilder: (context) => [
+              if (compact && _activeSession != null)
+                const PopupMenuItem(value: 'workspace', child: Text('工作区')),
+              ...const [
               PopupMenuItem(
                 value: 'live',
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.graphic_eq_rounded, size: 16, color: Color(0xFF38BDF8)),
+                    Icon(Icons.graphic_eq_rounded, size: 16, color: HermesTheme.textMuted),
                     SizedBox(width: 10),
                     Text('Live Mode 实时拟人语音', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
                   ],
@@ -2435,7 +2512,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.query_stats_rounded, size: 16, color: Color(0xFFC084FC)),
+                    Icon(Icons.query_stats_rounded, size: 16, color: HermesTheme.textMuted),
                     SizedBox(width: 10),
                     Text('Token 用量与开销大盘', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
                   ],
@@ -2509,11 +2586,12 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ),
               ),
+              ],
             ],
           ),
           const SizedBox(width: 4),
         ],
-        bottom: _tabStripEnabled && _openTabs.isNotEmpty
+        bottom: _tabStripEnabled && _openTabs.length > 1
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(SessionTabStrip.height),
                 child: SessionTabStrip(
@@ -2711,6 +2789,20 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  String? _dateLabel(ChatMessage message, ChatMessage? previous) {
+    final time = message.createdAt?.toLocal();
+    if (time == null) return null;
+    final previousTime = previous?.createdAt?.toLocal();
+    if (DateUtils.isSameDay(time, previousTime)) return null;
+    final now = DateTime.now();
+    if (DateUtils.isSameDay(time, now)) return '今天';
+    if (DateUtils.isSameDay(time, DateTime(now.year, now.month, now.day - 1))) {
+      return '昨天';
+    }
+    final year = time.year == now.year ? '' : '${time.year}年';
+    return '$year${time.month}月${time.day}日';
+  }
+
   Widget _buildMessages() {
     if (_loadingHistory) return const ChatShimmerSkeleton();
     if (_loadHistoryError case final String error) {
@@ -2741,7 +2833,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_messages.isEmpty && !_hasOlder) return _buildEmptyWelcomeState();
     return NotificationListener<UserScrollNotification>(
       onNotification: (notification) {
-        if (notification.depth == 0 &&
+        if (!identical(_searchJumpController, _scrollController) &&
+            notification.depth == 0 &&
             notification.metrics.axis == Axis.vertical) {
           _setFollowLatest(notification.metrics.extentBefore < 120);
         }
@@ -2754,6 +2847,11 @@ class _ChatScreenState extends State<ChatScreen> {
         reverse: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         itemCount: _messages.length + (_hasOlder ? 1 : 0),
+        findChildIndexCallback: (key) {
+          if (key is! ObjectKey || key.value is! ChatMessage) return null;
+          final row = _messages.indexOf(key.value as ChatMessage);
+          return row < 0 ? null : _messages.length - 1 - row;
+        },
         itemBuilder: (context, index) {
           if (index == _messages.length) {
             return Center(
@@ -2769,8 +2867,41 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             );
           }
-          return _buildMessage(context, _messages[_messages.length - 1 - index],
-              isLatest: index == 0);
+          final messageIndex = _messages.length - 1 - index;
+          final message = _messages[messageIndex];
+          final previous =
+              messageIndex == 0 ? null : _messages[messageIndex - 1];
+          final dateLabel = _dateLabel(message, previous);
+          return AutoScrollTag(
+            key: ObjectKey(message),
+            controller: _scrollController,
+            index: index,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (dateLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Center(
+                      child: Text(dateLabel,
+                          style: const TextStyle(
+                            color: HermesTheme.textDim,
+                            fontSize: 12,
+                          )),
+                    ),
+                  ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: identical(message, _searchTarget)
+                        ? HermesTheme.primary.withOpacity(.14)
+                        : null,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: _buildMessage(context, message, isLatest: index == 0),
+                ),
+              ],
+            ),
+          );
         },
       ),
     );

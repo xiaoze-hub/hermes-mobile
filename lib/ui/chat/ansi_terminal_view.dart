@@ -21,7 +21,7 @@ class AnsiTerminalView extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF090D16),
+        color: HermesTheme.background,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: HermesTheme.borderSubtle, width: 0.8),
       ),
@@ -40,7 +40,7 @@ class AnsiTerminalView extends StatelessWidget {
           style: TextStyle(
             fontFamily: 'monospace',
             fontSize: fontSize,
-            color: const Color(0xFFCAD1E0),
+            color: HermesTheme.textMain,
             height: 1.45,
           ),
         ),
@@ -50,7 +50,7 @@ class AnsiTerminalView extends StatelessWidget {
     final spans = <TextSpan>[];
     final regex = RegExp(r'\x1b\[([0-9;]*)m');
     int lastEnd = 0;
-    Color currentColor = const Color(0xFFCAD1E0);
+    Color currentColor = HermesTheme.textMain;
     FontWeight currentWeight = FontWeight.normal;
 
     for (final match in regex.allMatches(input)) {
@@ -74,7 +74,7 @@ class AnsiTerminalView extends StatelessWidget {
           .toList();
 
       if (codes.isEmpty || codes.contains(0)) {
-        currentColor = const Color(0xFFCAD1E0);
+        currentColor = HermesTheme.textMain;
         currentWeight = FontWeight.normal;
       }
       if (codes.contains(1)) {

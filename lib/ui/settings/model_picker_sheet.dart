@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../hermes_sheet.dart';
 import '../../services/hermes_gateway_service.dart';
 
 class ModelOption {
@@ -25,13 +26,9 @@ class ModelPickerSheet extends StatefulWidget {
     required HermesGatewayService gateway,
     required String currentModel,
   }) =>
-      showModalBottomSheet<ModelOption>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: HermesTheme.surfaceElevated,
-        showDragHandle: true,
-        builder: (_) =>
-            ModelPickerSheet._(gateway: gateway, currentModel: currentModel),
+      showHermesSheet<ModelOption>(
+        context,
+        (_) => ModelPickerSheet._(gateway: gateway, currentModel: currentModel),
       );
 
   @override
@@ -128,8 +125,8 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: media.size.height * 0.72,
+        child: FractionallySizedBox(
+          heightFactor: .86,
           child: Column(
             children: [
               ListTile(

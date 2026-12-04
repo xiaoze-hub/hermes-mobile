@@ -128,7 +128,7 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.1,
-                      color: Color(0xFFFDE68A), // Amber 200
+                      color: HermesTheme.warning,
                     ),
                   ),
 
@@ -180,7 +180,7 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                 border: Border(
                   top: BorderSide(color: HermesTheme.borderSubtle, width: 0.8),
                 ),
-                color: Color(0xFF0C101A),
+                color: HermesTheme.background,
                 borderRadius:
                     BorderRadius.vertical(bottom: Radius.circular(13)),
               ),
@@ -223,7 +223,7 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                       widget.thinking,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFFCBD5E1),
+                        color: HermesTheme.textMain,
                         height: 1.55,
                         letterSpacing: 0.1,
                       ),

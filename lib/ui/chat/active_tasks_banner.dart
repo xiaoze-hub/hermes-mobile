@@ -60,17 +60,17 @@ class _ActiveTasksBannerState extends State<ActiveTasksBanner>
     switch (primary.category) {
       case ToolCategory.subagent:
         icon = Icons.smart_toy_rounded;
-        accentColor = const Color(0xFFC084FC); // Purple
+        accentColor = HermesTheme.textMuted;
         prefix = '子智能体协同中';
         break;
       case ToolCategory.cron:
         icon = Icons.schedule_rounded;
-        accentColor = const Color(0xFFFBBF24); // Amber
+        accentColor = HermesTheme.warning;
         prefix = '定时计划任务执行中';
         break;
       case ToolCategory.daemon:
         icon = Icons.memory_rounded;
-        accentColor = const Color(0xFF38BDF8); // Cyan
+        accentColor = HermesTheme.textMuted;
         prefix = '后台脚本常驻运行';
         break;
       default:
@@ -83,7 +83,7 @@ class _ActiveTasksBannerState extends State<ActiveTasksBanner>
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF111728).withOpacity(0.95),
+        color: HermesTheme.surface.withOpacity(0.95),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: accentColor.withOpacity(0.5), width: 1.2),
         boxShadow: [

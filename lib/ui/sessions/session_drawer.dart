@@ -585,7 +585,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                         row.section!,
                                         style: TextStyle(
                                           color: isPinnedSection
-                                              ? const Color(0xFFFBBF24)
+                                              ? HermesTheme.textMuted
                                               : HermesTheme.textDim,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
@@ -609,21 +609,21 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                       padding: const EdgeInsets.symmetric(horizontal: 14),
                                       alignment: Alignment.centerLeft,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFFBBF24).withOpacity(0.18),
+                                        color: HermesTheme.textMuted.withOpacity(0.18),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           const Icon(Icons.push_pin_rounded,
-                                              size: 16, color: Color(0xFFFBBF24)),
+                                              size: 16, color: HermesTheme.textMuted),
                                           const SizedBox(width: 6),
                                           Text(
                                             isPinned ? '取消置顶' : '置顶会话',
                                             style: const TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.bold,
-                                              color: Color(0xFFFBBF24),
+                                              color: HermesTheme.textMuted,
                                             ),
                                           ),
                                         ],
@@ -687,7 +687,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                         const EdgeInsets.only(left: 10, right: 4),
                                     leading: isPinned
                                         ? const Icon(Icons.push_pin_rounded,
-                                            size: 16, color: Color(0xFFFBBF24))
+                                            size: 16, color: HermesTheme.textMuted)
                                         : Icon(
                                             isSelected
                                                 ? Icons.terminal_rounded
@@ -772,7 +772,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                                     ? Icons.push_pin_outlined
                                                     : Icons.push_pin_rounded,
                                                 size: 16,
-                                                color: const Color(0xFFFBBF24),
+                                                color: HermesTheme.textMuted,
                                               ),
                                               const SizedBox(width: 8),
                                               Text(isPinned ? '取消置顶' : '置顶此会话',
@@ -852,7 +852,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
             // 项目与任务看板快捷入口
             Container(
               decoration: const BoxDecoration(
-                color: Color(0xFF0F1424),
+                color: HermesTheme.surface,
                 border: Border(top: BorderSide(color: HermesTheme.borderSubtle, width: 0.8)),
               ),
               child: ListTile(
@@ -893,7 +893,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
             // 抽屉底部：统一系统设置与控制中枢入口
             Container(
               decoration: const BoxDecoration(
-                color: Color(0xFF0F1424),
+                color: HermesTheme.surface,
                 border: Border(top: BorderSide(color: HermesTheme.border)),
               ),
               child: ListTile(

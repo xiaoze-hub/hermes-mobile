@@ -341,7 +341,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: HermesTheme.primary),
             onPressed: () => Navigator.pop(ctx, pinCtrl.text.trim()),
-            child: const Text('确定保存', style: TextStyle(color: Colors.white)),
+            child: const Text('确定保存'),
           ),
         ],
       ),
@@ -387,7 +387,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: HermesTheme.primary),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('立即清理', style: TextStyle(color: Colors.white)),
+            child: const Text('立即清理'),
           ),
         ],
       ),
@@ -688,7 +688,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF161F36),
+            HermesTheme.surfaceLight,
             HermesTheme.surface,
           ],
           begin: Alignment.topLeft,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme.dart';
+import '../hermes_sheet.dart';
 import 'slash_command_palette.dart';
 import 'markdown_code_builder.dart';
 
@@ -255,30 +256,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   void _showActionSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: HermesTheme.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
+    showHermesSheet<void>(
+      context,
+      (ctx) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: HermesTheme.borderSubtle,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
@@ -299,10 +284,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF38BDF8).withOpacity(0.12),
+                    color: HermesTheme.textMuted.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.attach_file_rounded, color: Color(0xFF38BDF8), size: 20),
+                  child: const Icon(Icons.attach_file_rounded, color: HermesTheme.textMuted, size: 20),
                 ),
                 title: const Text('从相册或设备选择文件', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
                 subtitle: const Text('支持代码、图片、日志、PDF (最大 15MB)', style: TextStyle(fontSize: 11, color: HermesTheme.textDim)),
@@ -681,7 +666,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                               tooltip: '停止生成',
                               style: IconButton.styleFrom(
                                 backgroundColor: HermesTheme.danger,
-                                foregroundColor: Colors.white,
+                                foregroundColor: HermesTheme.onPrimary,
                                 minimumSize: const Size(36, 36),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               ),
@@ -693,14 +678,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                   ? const SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: HermesTheme.onPrimary),
                                     )
                                   : const Icon(Icons.arrow_upward_rounded, size: 18),
                               tooltip: '发送指令',
                               style: IconButton.styleFrom(
                                 backgroundColor: HermesTheme.primary,
                                 disabledBackgroundColor: HermesTheme.surfaceLight,
-                                foregroundColor: Colors.white,
+                                foregroundColor: HermesTheme.onPrimary,
                                 disabledForegroundColor: HermesTheme.textDim,
                                 minimumSize: const Size(36, 36),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

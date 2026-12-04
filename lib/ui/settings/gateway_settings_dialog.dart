@@ -176,7 +176,7 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
                     _testMessage!,
                     style: TextStyle(
                       fontSize: 12,
-                      color: _testSuccess ? HermesTheme.accent : const Color(0xFFFCA5A5),
+                      color: _testSuccess ? HermesTheme.accent : HermesTheme.danger,
                     ),
                   ),
                 ),

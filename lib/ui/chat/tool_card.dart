@@ -95,19 +95,19 @@ class _ToolCardState extends State<ToolCard> {
   (IconData, Color) _getCategoryMeta(ToolCategory category) {
     switch (category) {
       case ToolCategory.subagent:
-        return (Icons.smart_toy_rounded, const Color(0xFFC084FC));
+        return (Icons.smart_toy_rounded, HermesTheme.textMuted);
       case ToolCategory.cron:
-        return (Icons.schedule_rounded, const Color(0xFFFBBF24));
+        return (Icons.schedule_rounded, HermesTheme.warning);
       case ToolCategory.daemon:
-        return (Icons.memory_rounded, const Color(0xFF38BDF8));
+        return (Icons.memory_rounded, HermesTheme.textMuted);
       case ToolCategory.bash:
         return (Icons.terminal_rounded, HermesTheme.accent);
       case ToolCategory.python:
         return (Icons.code_rounded, HermesTheme.primaryLight);
       case ToolCategory.web:
-        return (Icons.travel_explore_rounded, const Color(0xFF60A5FA));
+        return (Icons.travel_explore_rounded, HermesTheme.textMuted);
       case ToolCategory.io:
-        return (Icons.folder_open_rounded, const Color(0xFF34D399));
+        return (Icons.folder_open_rounded, HermesTheme.accent);
       case ToolCategory.system:
         return (Icons.settings_suggest_rounded, HermesTheme.textMuted);
     }
@@ -332,7 +332,7 @@ class _ToolCardState extends State<ToolCard> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0C101A),
+                              color: HermesTheme.background,
                               borderRadius: BorderRadius.circular(9),
                               border:
                                   Border.all(color: HermesTheme.borderSubtle),
@@ -419,7 +419,7 @@ class _ToolCardState extends State<ToolCard> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF080B12),
+                              color: HermesTheme.background,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                   color: HermesTheme.borderSubtle

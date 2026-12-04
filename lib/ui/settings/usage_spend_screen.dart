@@ -66,7 +66,7 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFF1E1B4B), Color(0xFF141926)],
+                      colors: [HermesTheme.surfaceLight, HermesTheme.surface],
                     ),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: HermesTheme.primary.withOpacity(0.4)),

@@ -27,7 +27,7 @@ class DiffCardView extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFF090D17),
+        color: HermesTheme.background,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: HermesTheme.borderSubtle, width: 0.8),
       ),
@@ -38,7 +38,7 @@ class DiffCardView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: const BoxDecoration(
-              color: Color(0xFF131929),
+              color: HermesTheme.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
             ),
             child: Row(
@@ -126,24 +126,24 @@ class DiffCardView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: lines.map((line) {
                 Color? bg;
-                Color textColor = const Color(0xFFCBD5E1);
+                Color textColor = HermesTheme.textMain;
                 FontWeight weight = FontWeight.normal;
 
                 if (line.startsWith('+') && !line.startsWith('+++')) {
                   bg = const Color(0x2210B981);
-                  textColor = const Color(0xFF34D399);
+                  textColor = HermesTheme.accent;
                 } else if (line.startsWith('-') && !line.startsWith('---')) {
                   bg = const Color(0x22EF4444);
-                  textColor = const Color(0xFFF87171);
+                  textColor = HermesTheme.danger;
                 } else if (line.startsWith('@@')) {
                   bg = const Color(0x18818CF8);
-                  textColor = const Color(0xFFA5B4FC);
+                  textColor = HermesTheme.textMuted;
                   weight = FontWeight.bold;
                 } else if (line.startsWith('diff --git') ||
                     line.startsWith('index ') ||
                     line.startsWith('---') ||
                     line.startsWith('+++')) {
-                  textColor = const Color(0xFF94A3B8);
+                  textColor = HermesTheme.textDim;
                   weight = FontWeight.w600;
                 }
 

@@ -109,7 +109,7 @@ class SlashCommandPalette extends StatelessWidget {
       constraints: const BoxConstraints(maxHeight: 220),
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF111728),
+        color: HermesTheme.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: HermesTheme.primary.withOpacity(0.5), width: 1.2),
         boxShadow: [
@@ -128,7 +128,7 @@ class SlashCommandPalette extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: const BoxDecoration(
-              color: Color(0xFF161F36),
+              color: HermesTheme.surfaceLight,
               borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: const Row(
