@@ -1,7 +1,7 @@
 {
-  "version": "1.7.0",
-  "buildNumber": 20,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.7.0/hermes-mobile.apk",
-  "sha256": "00e68ce1b4e5114d5c28ca84096b7e63622960f9dede24a8d451f83f7b68755e",
-  "notes": "1. 锁屏与后台常驻保活：特工执行任务时自动启用 Android WakeLock 与常驻通知栏进度条，锁屏或切后台不断连。\n2. Hermes 长期记忆库可视化面板：Agent 特工工作台新增「长期记忆 (Memory)」标签页，支持查看、新增、编辑与删除 MEMORY.md (环境记忆) 与 USER.md (用户偏好)。\n3. 子智能体 (Subagent Swarm) 实时日志监控舱：点击顶部后台任务横幅即可弹出实时执行日志抽屉。\n4. 网关真实 Token 自动记账：每轮对话完成自动累计真实 Token 消耗至算力开销大盘。"
+  "version": "1.7.1",
+  "buildNumber": 21,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.7.1/hermes-mobile.apk",
+  "sha256": "e07ff3e8b4cb1a133887a9fa12d2ce241b9f44412009ce4b9d60d0b0de7cafe4",
+  "notes": "修复模型选择：聊天页和网关管理页均可刷新和搜索 Hermes 网关返回的完整模型列表，移除网关管理页的 40 项限制。"
 }
