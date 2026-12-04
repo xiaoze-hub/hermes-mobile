@@ -1,7 +1,7 @@
 {
-  "version": "1.7.1",
-  "buildNumber": 21,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.7.1/hermes-mobile.apk",
-  "sha256": "e07ff3e8b4cb1a133887a9fa12d2ce241b9f44412009ce4b9d60d0b0de7cafe4",
-  "notes": "修复模型选择：聊天页和网关管理页均可刷新和搜索 Hermes 网关返回的完整模型列表，移除网关管理页的 40 项限制。"
+  "version": "1.8.0",
+  "buildNumber": 22,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.8.0/hermes-mobile.apk",
+  "sha256": "c064866b2f013fb98505424161dbd4c41973d3af072655fd4bb3f2aaab05702b",
+  "notes": "聊天界面改版，切换会话保留阅读位置，长回复和工具日志更易查看。\n历史消息按网关记录的时间显示。\n改善断线重连、发送确认和在线更新检查，并保护已保存的网关凭据。"
 }
