@@ -11,6 +11,15 @@ class ChatPickedFile {
   const ChatPickedFile({required this.name, required this.bytes});
   String get extension =>
       name.contains('.') ? name.split('.').last.toLowerCase() : '';
+
+  String? get imageMime => switch (extension) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'heic' => 'image/heic',
+        _ => null,
+      };
 }
 
 class ChatInputBar extends StatefulWidget {
@@ -356,7 +365,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     final file = _attachments[index];
-                    final isImage = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].contains(file.extension);
+                    final isImage = file.imageMime != null;
 
                     return InkWell(
                       onTap: isImage

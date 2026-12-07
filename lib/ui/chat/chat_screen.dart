@@ -1398,27 +1398,30 @@ class _ChatScreenState extends State<ChatScreen> {
   // ==========================================
   // 发送指令、附件上传与终止
   // ==========================================
-  Future<List<String>> _uploadAttachments(String sessionId, List<ChatPickedFile> files) async {
+  Future<({List<String> refs, List<ChatImageAttachment> images})>
+      _uploadAttachments(String scope, String sessionId, List<ChatPickedFile> files) async {
     final refs = <String>[];
+    final images = <ChatImageAttachment>[];
     for (final file in files) {
       final bytes = file.bytes;
       if (bytes.length > 15 * 1024 * 1024) {
         throw StateError('${file.name} 超过 15 MB 上传限制');
       }
-      final ext = file.extension;
-      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].contains(ext)) {
-        _imageAttachmentBytes[file.name] = bytes;
-      }
       final encoded = await compute(base64Encode, bytes);
-      final dynamic result;
+      if (!mounted || scope != _storageScope || _activeSession?.id != sessionId) {
+        throw StateError('会话已切换');
+      }
 
+      final ext = file.extension;
+      final imageMime = file.imageMime;
+      final Object? result;
       if (ext == 'pdf') {
         result = await widget.gatewayService.attachPdf(
           sessionId: sessionId,
           name: file.name,
           base64: encoded,
         );
-      } else if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].contains(ext)) {
+      } else if (imageMime != null) {
         result = await widget.gatewayService.attachImage(
           sessionId: sessionId,
           name: file.name,
@@ -1432,13 +1435,35 @@ class _ChatScreenState extends State<ChatScreen> {
           dataUrl: 'data:$mime;base64,$encoded',
         );
       }
-      final reference = result is Map ? result['ref_text']?.toString() : null;
-      if (reference == null || reference.trim().isEmpty) {
+
+      if (result is! Map || result['attached'] == false) {
+        throw StateError('网关未确认附件：${file.name}');
+      }
+      if (result['attached'] == true && imageMime != null) {
+        final image = ChatImageAttachment.tryParse(result, fallbackMime: imageMime);
+        if (image != null) {
+          images.add(image);
+          continue;
+        }
+      }
+      final pages = result['pages'];
+      if (result['attached'] == true && ext == 'pdf' && pages is List) {
+        final parsedPages = pages
+            .map((page) => ChatImageAttachment.tryParse(page, fallbackMime: 'image/png'))
+            .whereType<ChatImageAttachment>()
+            .toList();
+        if (parsedPages.isNotEmpty && parsedPages.length == pages.length) {
+          images.addAll(parsedPages);
+          continue;
+        }
+      }
+      final reference = result['ref_text'];
+      if (reference is! String || reference.trim().isEmpty) {
         throw StateError('网关未确认附件：${file.name}');
       }
       refs.add(reference);
     }
-    return refs;
+    return (refs: refs, images: images);
   }
 
   Future<bool> _sendMessageWithAttachments(String text, List<ChatPickedFile> attachments) async {
@@ -1446,16 +1471,17 @@ class _ChatScreenState extends State<ChatScreen> {
     final scope = _storageScope;
     if (session == null) return false;
 
-    List<String> refs = [];
-    if (attachments.isNotEmpty) {
-      try {
-        refs = await _uploadAttachments(session.id, attachments);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('附件上传失败: $e')));
-        }
-        return false;
+    final ({List<String> refs, List<ChatImageAttachment> images}) uploaded;
+    try {
+      uploaded = await _uploadAttachments(scope, session.id, attachments);
+    } catch (error) {
+      if (mounted && scope == _storageScope && _activeSession?.id == session.id) {
+        final detail = error is StateError ? error.message : error.toString();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('附件上传失败：$detail')),
+        );
       }
+      return false;
     }
 
     if (!mounted || scope != _storageScope || _activeSession?.id != session.id) return false;
@@ -1469,12 +1495,17 @@ class _ChatScreenState extends State<ChatScreen> {
     final outgoingText = [
       visibleText,
       if (names.isNotEmpty) '附件: ${names.join('、')}',
-      ...refs,
+      ...uploaded.refs,
     ].where((part) => part.trim().isNotEmpty).join('\n\n');
 
+    for (final file in attachments) {
+      if (file.imageMime != null) {
+        _imageAttachmentBytes[file.name] = file.bytes;
+      }
+    }
     final message = ChatMessage.user(visibleText, attachments: names);
     setState(() => _replyQuotes.remove(session.id));
-    await _submitMessage(session.id, message, outgoingText);
+    await _submitMessage(session.id, message, outgoingText, images: uploaded.images);
     return true;
   }
 
@@ -1499,10 +1530,15 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       return;
     }
-    await _submitMessage(sessionId, message, text);
+    await _submitMessage(sessionId, message, text, images: message.retryImages);
   }
 
-  Future<void> _submitMessage(String sessionId, ChatMessage message, String text) async {
+  Future<void> _submitMessage(
+    String sessionId,
+    ChatMessage message,
+    String text, {
+    List<ChatImageAttachment> images = const [],
+  }) async {
     final scope = _storageScope;
     final local = _localDelivery.putIfAbsent(sessionId, () => []);
     final placeholder = _isCurrentlyStreaming
@@ -1512,6 +1548,7 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() {
       message.delivery = ChatDelivery.sending;
       message.retryText = null;
+      message.retryImages = const [];
       _lastSentPromptChars = text.length;
       if (!local.contains(message)) local.add(message);
       if (!_messages.contains(message)) _messages.add(message);
@@ -1521,13 +1558,18 @@ class _ChatScreenState extends State<ChatScreen> {
     _saveDeliveryCache(scope, sessionId);
 
     try {
-      await widget.gatewayService.sendMessage(sessionId: sessionId, text: text);
+      await widget.gatewayService.sendMessage(
+        sessionId: sessionId,
+        text: text,
+        images: images,
+      );
       message.delivery = ChatDelivery.sent;
       local.remove(message);
     } catch (error) {
       final safe = error is ChatSendException && error.safeToRetry;
       message.delivery = safe ? ChatDelivery.notSent : ChatDelivery.unconfirmed;
       message.retryText = safe ? text : null;
+      message.retryImages = safe ? images : const [];
       if (scope == _storageScope && _activeSession?.id == sessionId && placeholder != null) {
         if (placeholder.content.isEmpty && placeholder.thinking.isEmpty &&
             placeholder.toolCalls.isEmpty) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_mobile/core/storage.dart';
 import 'package:hermes_mobile/core/theme.dart';
 import 'package:hermes_mobile/main.dart';
+import 'package:hermes_mobile/models/chat_message.dart';
 import 'package:hermes_mobile/models/session.dart';
 import 'package:hermes_mobile/services/hermes_gateway_service.dart';
 import 'package:hermes_mobile/ui/chat/chat_screen.dart';
@@ -31,6 +33,8 @@ class _ChatGateway extends HermesGatewayService {
   var historyReads = 0;
   ChatSendException? nextSendError;
   bool failAttachment = false;
+  Completer<void>? submitted;
+  final sentImages = <List<ChatImageAttachment>>[];
 
   @override
   Stream<ConnectionStatus> get statusStream => _status.stream;
@@ -105,13 +109,30 @@ class _ChatGateway extends HermesGatewayService {
   }
 
   @override
-  Future<void> sendMessage(
-      {required String sessionId, required String text}) async {
+  Future<void> sendMessage({
+    required String sessionId,
+    required String text,
+    List<ChatImageAttachment> images = const [],
+  }) async {
     sentCount++;
+    sentImages.add(images);
+    submitted?.complete();
+    submitted = null;
     final error = nextSendError;
     nextSendError = null;
     if (error != null) throw error;
   }
+
+  @override
+  Future<dynamic> attachImage({
+    required String sessionId,
+    required String name,
+    required String base64,
+  }) async => {
+        'attached': true,
+        'path': '/gateway/images/upload.png',
+        'mime': 'image/png',
+      };
 
   @override
   Future<dynamic> attachFile({
@@ -542,6 +563,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('已恢复的正文', findRichText: true), findsOneWidget);
     expect(find.text('其他会话的正文', findRichText: true), findsNothing);
+  });
+
+  testWidgets('an image receipt without a text reference is sent and retried',
+      (tester) async {
+    const files = MethodChannel('com.hermes.mobile/files');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(files, (call) async {
+      if (call.method != 'pickFiles') return null;
+      return [
+        {
+          'name': 'Screenshot_2026-12-06.jpg',
+          'bytes': base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'),
+        },
+      ];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(files, null));
+    final gateway = await openChat(tester, historySize: 2);
+    gateway.nextSendError = const ChatSendException(safeToRetry: true);
+    await tester.tap(find.byTooltip('添加附件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('选择文件'));
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(() async {
+      final submitted = gateway.submitted = Completer<void>();
+      await tester.tap(find.byTooltip('发送消息'));
+      await submitted.future.timeout(const Duration(seconds: 5));
+    });
+    await tester.pumpAndSettle();
+
+    expect(gateway.sentImages.single.single.toJson(), {
+      'path': '/gateway/images/upload.png',
+      'mime': 'image/png',
+    });
+    await tester.tap(find.widgetWithText(TextButton, '重试'));
+    await tester.pump();
+    expect(gateway.sentCount, 2);
+    expect(gateway.sentImages.last.single.toJson(),
+        gateway.sentImages.first.single.toJson());
   });
 
   testWidgets('an attachment failure keeps the text and file ready to retry',

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:web_socket_channel/status.dart' as status;
+import '../models/chat_message.dart';
 import '../models/session.dart';
 
 enum ConnectionStatus {
@@ -117,15 +118,13 @@ class HermesGatewayService {
           {required String sessionId,
           required String name,
           required String dataUrl}) =>
-      callRpc('file.attach',
-          {'session_id': sessionId, 'name': name, 'data_url': dataUrl});
+      _attach('file.attach', sessionId, {'name': name, 'data_url': dataUrl});
 
   Future<dynamic> attachImage(
           {required String sessionId,
           required String name,
           required String base64}) =>
-      callRpc('image.attach_bytes', {
-        'session_id': sessionId,
+      _attach('image.attach_bytes', sessionId, {
         'filename': name,
         'content_base64': base64
       });
@@ -134,11 +133,31 @@ class HermesGatewayService {
           {required String sessionId,
           required String name,
           required String base64}) =>
-      callRpc('pdf.attach', {
-        'session_id': sessionId,
+      _attach('pdf.attach', sessionId, {
         'filename': name,
         'content_base64': base64
       });
+
+  Future<dynamic> _attach(
+    String method,
+    String sessionId,
+    Map<String, dynamic> params,
+  ) async {
+    final generation = _connectionGeneration;
+    await _rpcReady?.future.timeout(const Duration(seconds: 6));
+    if (!_jsonRpc || _wsChannel == null || _resumingSessionId != sessionId) {
+      throw StateError('当前会话未连接到支持附件的网关');
+    }
+    await _sessionReady?.future.timeout(const Duration(seconds: 18));
+    if (generation != _connectionGeneration ||
+        _resumingSessionId != sessionId ||
+        _sessionResumeError != null ||
+        _connectionStatus != ConnectionStatus.connected) {
+      throw StateError('会话连接已变化，请重试');
+    }
+    final runtimeId = _runtimeSessionIds[sessionId] ?? sessionId;
+    return _requestRpc(method, {'session_id': runtimeId, ...params});
+  }
 
   Future<Map<String, dynamic>> sessionContext(String sessionId) async {
     final result =
@@ -647,8 +666,11 @@ class HermesGatewayService {
     }
   }
 
-  Future<void> sendMessage(
-      {required String sessionId, required String text}) async {
+  Future<void> sendMessage({
+    required String sessionId,
+    required String text,
+    List<ChatImageAttachment> images = const [],
+  }) async {
     final generation = _connectionGeneration;
     var submitted = false;
     bool isConnected() => generation == _connectionGeneration &&
@@ -678,9 +700,14 @@ class HermesGatewayService {
         }
         final runtimeId = _runtimeSessionIds[sessionId] ?? sessionId;
         submitted = true;
-        await _requestRpc(
-            'prompt.submit', {'session_id': runtimeId, 'text': text});
+        await _requestRpc('prompt.submit', {
+          'session_id': runtimeId,
+          'text': text,
+          if (images.isNotEmpty)
+            'attachments': images.map((image) => image.toJson()).toList(),
+        });
       } else {
+        if (images.isNotEmpty) throw StateError('当前网关不支持图片附件');
         final payload = {
           'type': 'chat_message',
           'session_id': sessionId,

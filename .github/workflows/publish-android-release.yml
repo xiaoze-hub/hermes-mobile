@@ -66,7 +66,7 @@ jobs:
               "buildNumber": int(os.environ["BUILD_NUMBER"]),
               "apkUrl": f"https://github.com/{os.environ['REPOSITORY']}/releases/download/{os.environ['TAG_NAME']}/hermes-mobile.apk",
               "sha256": os.environ["SHA256"],
-              "notes": "精简聊天页，点模型名直接打开模型列表。空白页示例可先填入草稿，断线后可重试。\n手机端为回复正文留出更多空间，工具调用和思考过程合并查看，失败与审批仍单独提示。\n设置首屏集中外观、网关、通知和检查更新；终端、计划任务、项目看板和用量统一从工作区进入。"
+              "notes": "修复 JPG、PNG 等图片上传成功后被误报为「网关未确认附件」的问题。\n图片随消息按网关附件格式提交；确认消息未发送时，重试会保留附件。"
           }
           with open("update.json", "w", encoding="utf-8") as f:
               json.dump(data, f, ensure_ascii=False, indent=2)

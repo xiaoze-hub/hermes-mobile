@@ -267,6 +267,26 @@ class InflightTaskInfo {
   }
 }
 
+class ChatImageAttachment {
+  const ChatImageAttachment({required this.path, required this.mime});
+
+  final String path;
+  final String mime;
+
+  static ChatImageAttachment? tryParse(Object? receipt, {String? fallbackMime}) {
+    if (receipt is! Map) return null;
+    final path = receipt['path'];
+    final mime = receipt['mime'] ?? fallbackMime;
+    if (path is! String || path.trim().isEmpty ||
+        mime is! String || !mime.startsWith('image/') || mime.length <= 6) {
+      return null;
+    }
+    return ChatImageAttachment(path: path, mime: mime);
+  }
+
+  Map<String, String> toJson() => {'path': path, 'mime': mime};
+}
+
 class ChatMessage {
   final String id;
   final MessageRole role;
@@ -278,6 +298,7 @@ class ChatMessage {
   final DateTime? createdAt;
   ChatDelivery? delivery;
   String? retryText;
+  List<ChatImageAttachment> retryImages;
 
   ChatMessage({
     required this.id,
@@ -290,6 +311,7 @@ class ChatMessage {
     this.createdAt,
     this.delivery,
     this.retryText,
+    this.retryImages = const [],
   })  : attachments = List.unmodifiable(attachments),
         toolCalls = toolCalls ?? [];
 
@@ -450,6 +472,8 @@ class ChatMessage {
         'timestamp': createdAt?.toUtc().toIso8601String(),
         if (delivery != null) 'delivery': delivery!.name,
         if (delivery == ChatDelivery.notSent) 'retryText': retryText,
+        if (delivery == ChatDelivery.notSent && retryImages.isNotEmpty)
+          'retryImages': retryImages.map((image) => image.toJson()).toList(),
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> map) {
@@ -470,6 +494,7 @@ class ChatMessage {
             .toList()
         : <ToolCallInfo>[];
     final delivery = ChatDelivery.values.asNameMap()[map['delivery']];
+    final retryImages = map['retryImages'];
     return ChatMessage(
       id: map['id']?.toString() ??
           DateTime.now().millisecondsSinceEpoch.toString(),
@@ -483,6 +508,12 @@ class ChatMessage {
       createdAt: parseHermesTimestamp(map['timestamp']),
       delivery: delivery == ChatDelivery.sending ? ChatDelivery.unconfirmed : delivery,
       retryText: delivery == ChatDelivery.notSent ? map['retryText']?.toString() : null,
+      retryImages: delivery == ChatDelivery.notSent && retryImages is List
+          ? retryImages
+              .map(ChatImageAttachment.tryParse)
+              .whereType<ChatImageAttachment>()
+              .toList()
+          : const [],
     );
   }
 }

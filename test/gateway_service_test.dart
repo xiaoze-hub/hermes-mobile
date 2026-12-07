@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_mobile/models/chat_message.dart';
 import 'package:hermes_mobile/services/hermes_gateway_service.dart';
 
 void main() {
@@ -168,6 +169,62 @@ void main() {
             ['text'],
         'hello');
   });
+  test('sends staged images as attachments on prompt.submit', () async {
+    final uploaded = Completer<Map>();
+    final submitted = Completer<Map>();
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add(jsonEncode({
+        'jsonrpc': '2.0',
+        'method': 'event',
+        'params': {'type': 'gateway.ready', 'payload': {}},
+      }));
+      socket.listen((data) {
+        final frame = jsonDecode(data as String) as Map;
+        final method = frame['method'];
+        final result = switch (method) {
+          'session.resume' => {'running': false, 'session_id': 'runtime'},
+          'image.attach_bytes' => {
+              'attached': true,
+              'path': '/gateway/uploads/screenshot.jpg',
+              'mime': 'image/jpeg',
+            },
+          'prompt.submit' => {'accepted': true},
+          _ => null,
+        };
+        if (result == null) return;
+        if (method == 'image.attach_bytes') uploaded.complete(frame['params'] as Map);
+        if (method == 'prompt.submit') submitted.complete(frame['params'] as Map);
+        socket.add(jsonEncode({'jsonrpc': '2.0', 'id': frame['id'], 'result': result}));
+      });
+    });
+    await service.connectWebSocket('session-1');
+
+    final receipt = await service.attachImage(
+      sessionId: 'session-1',
+      name: 'screenshot.jpg',
+      base64: '/9g=',
+    );
+    expect(await uploaded.future, {
+      'session_id': 'runtime',
+      'filename': 'screenshot.jpg',
+      'content_base64': '/9g=',
+    });
+    final attachment = ChatImageAttachment.tryParse(receipt)!;
+    await service.sendMessage(
+      sessionId: 'session-1',
+      text: 'Check this screenshot',
+      images: [attachment],
+    );
+    expect(await submitted.future, {
+      'session_id': 'runtime',
+      'text': 'Check this screenshot',
+      'attachments': [
+        {'path': '/gateway/uploads/screenshot.jpg', 'mime': 'image/jpeg'},
+      ],
+    });
+  });
+
   test('creates a first session through the JSON-RPC gateway', () async {
     server.listen((request) async {
       if (!WebSocketTransformer.isUpgradeRequest(request)) {

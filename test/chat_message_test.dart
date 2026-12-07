@@ -48,4 +48,21 @@ void main() {
     expect(legacy.timeFormatted, isNull);
     expect(ChatMessage.fromJson(legacy.toJson()).timeFormatted, isNull);
   });
+
+  test('cached unsent messages retain structured image receipts for retry', () {
+    final message = ChatMessage.user('check screenshot')
+      ..delivery = ChatDelivery.notSent
+      ..retryText = 'check screenshot'
+      ..retryImages = const [
+        ChatImageAttachment(path: '/gateway/uploads/test.jpg', mime: 'image/jpeg'),
+      ];
+    final restored = ChatMessage.fromJson(message.toJson());
+    expect(restored.retryText, 'check screenshot');
+    expect(restored.retryImages.single.toJson(), message.retryImages.single.toJson());
+    expect(ChatMessage.fromJson({
+      'delivery': 'notSent',
+      'retryText': 'old message',
+    }).retryImages, isEmpty);
+  });
+
 }
