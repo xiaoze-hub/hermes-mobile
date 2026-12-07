@@ -66,7 +66,7 @@ jobs:
               "buildNumber": int(os.environ["BUILD_NUMBER"]),
               "apkUrl": f"https://github.com/{os.environ['REPOSITORY']}/releases/download/{os.environ['TAG_NAME']}/hermes-mobile.apk",
               "sha256": os.environ["SHA256"],
-              "notes": "设置新增暖白浅色和跟随系统，默认使用暖石深色，并记住外观选择。\n聊天、模型选择、弹窗、全屏代码和终端输出适配两套配色。\n切换外观时保留当前聊天和输入草稿。"
+              "notes": "精简聊天页，点模型名直接打开模型列表。空白页示例可先填入草稿，断线后可重试。\n手机端为回复正文留出更多空间，工具调用和思考过程合并查看，失败与审批仍单独提示。\n设置首屏集中外观、网关、通知和检查更新；终端、计划任务、项目看板和用量统一从工作区进入。"
           }
           with open("update.json", "w", encoding="utf-8") as f:
               json.dump(data, f, ensure_ascii=False, indent=2)

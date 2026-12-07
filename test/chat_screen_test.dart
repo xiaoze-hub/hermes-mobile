@@ -15,6 +15,7 @@ import 'package:hermes_mobile/ui/chat/markdown_code_builder.dart';
 import 'package:hermes_mobile/ui/chat/session_tab_strip.dart';
 import 'package:hermes_mobile/ui/chat/tool_card.dart';
 import 'package:hermes_mobile/ui/sessions/session_drawer.dart';
+import 'package:hermes_mobile/ui/settings/agent_workspace_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _ChatGateway extends HermesGatewayService {
@@ -26,6 +27,7 @@ class _ChatGateway extends HermesGatewayService {
   final _status = StreamController<ConnectionStatus>.broadcast();
   final events = StreamController<Map<String, dynamic>>.broadcast();
   var sentCount = 0;
+  var connectCount = 0;
   var historyReads = 0;
   ChatSendException? nextSendError;
   bool failAttachment = false;
@@ -38,8 +40,11 @@ class _ChatGateway extends HermesGatewayService {
 
   @override
   Future<void> connectWebSocket(String sessionId) async {
-    _status.add(ConnectionStatus.connected);
+    connectCount++;
+    reportConnection(ConnectionStatus.connected);
   }
+
+  void reportConnection(ConnectionStatus status) => _status.add(status);
 
   @override
   Future<List<HermesSession>> getSessions() async => [
@@ -85,6 +90,7 @@ class _ChatGateway extends HermesGatewayService {
         'content': latest
             ? '最新回复\n\n```bash\necho hello\n```'
             : '历史记录 $sessionId $index\n\n${'一段用于验证滚动定位的正文。' * 7}',
+        if (latest) 'thinking': '正在检查示例数据',
         if (latest)
           'tool_calls': List.generate(
               10,
@@ -182,12 +188,19 @@ void main() {
     await tester.enterText(draft, '保留这条草稿');
     await tester.pumpAndSettle();
 
-    final menu = find.descendant(
-        of: find.byType(AppBar),
-        matching: find.byIcon(Icons.more_horiz_rounded));
-    await tester.tap(menu);
+    await tester.tap(find.byTooltip('更多'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('系统设置与控制中枢'));
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    final update = find.widgetWithText(ListTile, '检查更新');
+    expect(update.hitTestable(), findsOneWidget);
+    expect(find.widgetWithText(SwitchListTile, '通知'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, '网关'));
+    await tester.pumpAndSettle();
+    expect(find.text('切换节点'), findsOneWidget);
+    expect(find.text('编辑网关'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     Future<void> chooseAppearance(String label) async {
@@ -251,6 +264,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('empty-chat examples add an editable draft without sending',
+      (tester) async {
+    final gateway = await openChat(tester, width: 320, historySize: 0);
+    final input = find.byType(TextField);
+    await tester.enterText(input, '我的问题');
+    await tester.tap(find.text('检查服务器状态'));
+    await tester.pumpAndSettle();
+    final draft = tester.widget<TextField>(input).controller!.text;
+    expect(draft, startsWith('我的问题\n\n'));
+    expect(draft, contains('CPU、内存、磁盘'));
+    expect(gateway.sentCount, 0);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('添加附件'));
+    await tester.pumpAndSettle();
+    final tiles = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(ListTile),
+    );
+    expect(tiles, findsNWidgets(2));
+    expect(find.text('拍照'), findsOneWidget);
+    expect(find.text('选择文件'), findsOneWidget);
+  });
+
+  testWidgets('retrying a lost connection keeps the current draft',
+      (tester) async {
+    final gateway = await openChat(tester, width: 320, historySize: 2);
+    final input = find.byType(TextField);
+    await tester.enterText(input, '保留这条消息');
+    final connections = gateway.connectCount;
+    gateway.reportConnection(ConnectionStatus.reconnecting);
+    await tester.pumpAndSettle();
+    expect(find.text('连接中断，正在重连'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, '重试'));
+    await tester.pumpAndSettle();
+    expect(gateway.connectCount, connections + 1);
+    expect(find.text('连接中断，正在重连'), findsNothing);
+    expect(tester.widget<TextField>(input).controller!.text, '保留这条消息');
+  });
+
   testWidgets('switching tabs preserves a scrolled conversation',
       (tester) async {
     await openChat(tester);
@@ -285,7 +339,9 @@ void main() {
       (tester) async {
     final gateway = await openChat(tester, historySize: 105);
     expect(find.text('历史记录 one 2', findRichText: true), findsNothing);
-    await tester.tap(find.byTooltip('会话内搜索'));
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('搜索当前对话'));
     await tester.pumpAndSettle();
     final query = find.widgetWithText(TextField, '搜索当前会话');
     await tester.enterText(query, 'one 2\u0020一段');
@@ -349,11 +405,7 @@ void main() {
     await tester.drag(messages, const Offset(0, 530));
     await tester.pumpAndSettle();
     final offset = tester.widget<ListView>(messages).controller!.offset;
-    final title =
-        find.descendant(of: find.byType(AppBar), matching: find.text('会话一'));
-    await tester.tap(title);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '切换'));
+    await tester.tap(find.byTooltip('切换模型'));
     await tester.pumpAndSettle();
     expect(find.text('切换执行模型'), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -367,10 +419,28 @@ void main() {
       (tester) async {
     final gateway = await openChat(tester);
     final answer = find.text('最新回复', findRichText: true);
-    final summary = find.text('10 项工具调用 · 1 项失败');
+    final summary = find.text('执行过程 · 10 项工具调用');
     expect(
         tester.getTopLeft(answer).dy, lessThan(tester.getTopLeft(summary).dy));
     expect(find.byType(ToolCard), findsNothing);
+    expect(find.text('1 项工具执行失败'), findsOneWidget);
+    expect(find.text('正在检查示例数据'), findsNothing);
+    final readingOffset = tester.widget<ListView>(messages).controller!.offset;
+    await tester.tap(summary);
+    await tester.pumpAndSettle();
+    expect(find.byType(ToolCard), findsWidgets);
+    expect(find.text('正在检查示例数据'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭执行过程'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ToolCard), findsNothing);
+    expect(tester.widget<ListView>(messages).controller!.offset,
+        closeTo(readingOffset, 1));
+    final copy = find.byTooltip('复制消息，长按查看更多操作').hitTestable().first;
+    await tester.longPress(copy);
+    await tester.pumpAndSettle();
+    expect(find.text('阅读全文'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('代码操作'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('填入输入框'));
@@ -378,19 +448,36 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         contains('echo hello'));
     expect(gateway.sentCount, 0);
-    await tester.tap(find.byTooltip('发送指令'));
+    await tester.tap(find.byTooltip('发送消息'));
     await tester.pump();
     expect(gateway.sentCount, 1);
+  });
+
+  testWidgets('workspace links open the scheduled tasks tab', (tester) async {
+    await openChat(tester, width: 320, historySize: 2);
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    expect(find.text('项目看板'), findsNothing);
+    await tester.tap(find.text('工作区'));
+    await tester.pumpAndSettle();
+    expect(find.text('项目看板'), findsOneWidget);
+    expect(find.text('用量与费用'), findsOneWidget);
+    await tester.tap(find.text('计划任务'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AgentWorkspaceScreen), findsOneWidget);
+    final tabs = tester.widget<TabBar>(find.byType(TabBar));
+    expect((tabs.tabs[tabs.controller!.index] as Tab).text, '定时任务 (Cron)');
   });
 
   testWidgets('wide layouts keep history beside the open conversation',
       (tester) async {
     await openChat(tester, width: 1040);
-    expect(find.text('搜索历史指令与会话...'), findsOneWidget);
+    expect(find.text('搜索会话历史'), findsOneWidget);
     expect(tester.getTopLeft(messages).dx, greaterThanOrEqualTo(292));
     await tester.tap(find.byTooltip('会话历史'));
     await tester.pumpAndSettle();
-    expect(find.text('搜索历史指令与会话...'), findsNothing);
+    expect(find.text('搜索会话历史'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -424,7 +511,7 @@ void main() {
     gateway.nextSendError = const ChatSendException(safeToRetry: true);
     await tester.enterText(find.byType(TextField), 'retry sample');
     await tester.pump();
-    await tester.tap(find.byTooltip('发送指令'));
+    await tester.tap(find.byTooltip('发送消息'));
     await tester.pumpAndSettle();
     expect(find.text('未送达'), findsOneWidget);
     final reads = gateway.historyReads;
@@ -477,12 +564,12 @@ void main() {
     final gateway = await openChat(tester);
     gateway.failAttachment = true;
     await tester.enterText(find.byType(TextField), 'keep this draft');
-    await tester.tap(find.byTooltip('功能菜单与附件'));
+    await tester.tap(find.byTooltip('添加附件'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('从相册或设备选择文件'));
+    await tester.tap(find.text('选择文件'));
     await tester.pumpAndSettle();
     expect(find.text('notes.txt'), findsOneWidget);
-    await tester.tap(find.byTooltip('发送指令'));
+    await tester.tap(find.byTooltip('发送消息'));
     await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'keep this draft');

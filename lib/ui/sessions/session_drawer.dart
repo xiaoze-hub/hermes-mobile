@@ -420,7 +420,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                       Icon(Icons.add_rounded, size: 18, color: context.hermes.textMain),
                       const SizedBox(width: 6),
                       Text(
-                        "开启全新任务会话",
+                        "新建对话",
                         style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -439,7 +439,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
                 controller: _searchController,
                 onChanged: _onSearchChanged,
                 decoration: InputDecoration(
-                  hintText: '搜索历史指令与会话...',
+                  hintText: '搜索会话历史',
                   prefixIcon: Icon(Icons.search_rounded,
                       size: 18, color: context.hermes.textDim),
                   suffixIcon: _searching

@@ -23,7 +23,6 @@ class ChatInputBar extends StatefulWidget {
   final List<ChatPickedFile> draftAttachments;
   final ValueChanged<String>? onDraftTextChanged;
   final ValueChanged<List<ChatPickedFile>>? onDraftAttachmentsChanged;
-  final VoidCallback? onOpenLiveVoice;
   final String? replyQuote;
   final VoidCallback? onClearReplyQuote;
 
@@ -38,7 +37,6 @@ class ChatInputBar extends StatefulWidget {
     this.draftAttachments = const [],
     this.onDraftTextChanged,
     this.onDraftAttachmentsChanged,
-    this.onOpenLiveVoice,
     this.replyQuote,
     this.onClearReplyQuote,
   });
@@ -53,17 +51,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
   bool _listening = false;
   bool _uploading = false;
   bool _sending = false;
-  bool _showSlashPalette = false;
-
-  // Linux 常用运维指令宏
-  final List<Map<String, String>> _quickMacros = [
-    {'label': '🐳 容器状态', 'cmd': '请检查服务器当前 Docker 容器状态，标出任何异常退出的容器。'},
-    {'label': '📊 内存占用', 'cmd': '执行 free -h 和 vmstat，分析当前 Linux 内存是否充裕。'},
-    {'label': '🔥 CPU 负载', 'cmd': '执行 top -b -n 1 并排查消耗 CPU 最多的前 5 个进程。'},
-    {'label': '💾 磁盘空间', 'cmd': '执行 df -h 查看根分区和挂载点的剩余磁盘空间。'},
-    {'label': '📜 错误日志', 'cmd': '排查 journalctl -p err -n 10 最近的系统错误记录。'},
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -255,112 +242,34 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
   }
 
-  void _showActionSheet() {
-    showHermesSheet<void>(
+  Future<void> _showAttachmentSheet() async {
+    final takePhoto = await showHermesSheet<bool>(
       context,
-      (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: context.hermes.cyan.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.camera_alt_rounded, color: context.hermes.cyan, size: 20),
-                ),
-                title: Text('拍摄照片 (CameraX 原生取景)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
-                subtitle: Text('直接拍照送入特工进行视觉多模态分析', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _takePhoto();
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: context.hermes.textMuted.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.attach_file_rounded, color: context.hermes.textMuted, size: 20),
-                ),
-                title: Text('从相册或设备选择文件', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
-                subtitle: Text('支持代码、图片、日志、PDF (最大 15MB)', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickFiles();
-                },
-              ),
-              if (widget.onOpenLiveVoice != null)
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: context.hermes.primary.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.graphic_eq_rounded, color: context.hermes.primaryLight, size: 20),
-                  ),
-                  title: Text('进入 Live Mode 实时语音对话', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
-                  subtitle: Text('低延迟双工对答，像与真人交谈般流利流畅', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    widget.onOpenLiveVoice?.call();
-                  },
-                ),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: context.hermes.accent.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.terminal_rounded, color: context.hermes.accent, size: 20),
-                ),
-                title: Text('斜杠指令面板 (Slash Commands)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
-                subtitle: Text('浏览所有可用命令与快捷工具', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _showSlashPalette = true);
-                },
-              ),
-              Divider(color: context.hermes.borderSubtle, height: 20),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text('快捷运维巡检 (Quick Macros)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMuted)),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _quickMacros.map((macro) => ActionChip(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    backgroundColor: context.hermes.surfaceLight,
-                    side: BorderSide(color: context.hermes.borderSubtle, width: 0.8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    label: Text(macro['label']!, style: TextStyle(fontSize: 11.5, color: context.hermes.textMain)),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _applyMacro(macro['cmd']!);
-                    },
-                  )).toList(),
-                ),
-              ),
-            ],
-          ),
+      (sheetContext) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('拍照'),
+              onTap: () => Navigator.pop(sheetContext, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file),
+              title: const Text('选择文件'),
+              onTap: () => Navigator.pop(sheetContext, false),
+            ),
+          ],
         ),
       ),
     );
+    if (!mounted || takePhoto == null) return;
+    if (takePhoto) {
+      await _takePhoto();
+    } else {
+      await _pickFiles();
+    }
   }
 
   @override
@@ -384,75 +293,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 0. 桌面级 Slash 命令快捷面板
-            if (_showSlashPalette || (_controller.text.startsWith('/') && !_controller.text.contains('\n') && _controller.text.length < 25))
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                constraints: const BoxConstraints(maxHeight: 250),
-                child: SlashCommandPalette(
-                  query: _controller.text,
-                  onSelect: (item) {
-                    _applyMacro(item.prompt);
-                    setState(() => _showSlashPalette = false);
-                  },
-                ),
+            if (widget.isConnected &&
+                _controller.text.startsWith('/') &&
+                !_controller.text.contains('\n') &&
+                _controller.text.length < 25)
+              SlashCommandPalette(
+                query: _controller.text,
+                onSelect: (item) => _applyMacro(item.prompt),
               ),
-
-            // 1. 横向快捷运维宏指令栏 (Quick Macros & Slash Trigger)
-            SizedBox(
-              height: 30,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  ActionChip(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    backgroundColor: _showSlashPalette
-                        ? context.hermes.primary.withOpacity(0.25)
-                        : context.hermes.surfaceLight,
-                    side: BorderSide(
-                      color: _showSlashPalette ? context.hermes.accent : context.hermes.borderSubtle,
-                      width: 0.9,
-                    ),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    avatar: Icon(Icons.terminal_rounded, size: 13, color: context.hermes.accent),
-                    label: Text(
-                      '[/] 指令面板',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        color: context.hermes.accent,
-                      ),
-                    ),
-                    onPressed: () {
-                      setState(() => _showSlashPalette = !_showSlashPalette);
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                  ...List.generate(_quickMacros.length, (index) {
-                    final macro = _quickMacros[index];
-                    return Padding(
-                      padding: EdgeInsets.only(right: index == _quickMacros.length - 1 ? 0 : 6),
-                      child: ActionChip(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        backgroundColor: context.hermes.surfaceLight,
-                        side: BorderSide(color: context.hermes.borderSubtle, width: 0.8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        label: Text(
-                          macro['label']!,
-                          style: TextStyle(fontSize: 10.5, color: context.hermes.textMuted),
-                        ),
-                        onPressed: widget.isConnected ? () => _applyMacro(macro['cmd']!) : null,
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
 
             // 2. 引用追问横幅 (Reply / Quote Banner)
             if (widget.replyQuote != null && widget.replyQuote!.trim().isNotEmpty)
@@ -591,12 +439,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  // 左侧添加附件与功能菜单按钮 (+)
+                  // 添加附件
                   Padding(
                     padding: const EdgeInsets.only(left: 6, bottom: 5),
                     child: IconButton(
-                      tooltip: '功能菜单与附件',
-                      onPressed: widget.isConnected && !_uploading && !_sending ? _showActionSheet : null,
+                      tooltip: '添加附件',
+                      onPressed: widget.draftReady && !_uploading && !_sending
+                          ? _showAttachmentSheet
+                          : null,
                       icon: _uploading
                           ? SizedBox(
                               width: 16,
@@ -619,8 +469,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       decoration: InputDecoration(
                         filled: false,
                         hintText: widget.isConnected
-                            ? '输入消息'
-                            : '网关未连接',
+                            ? '输入消息，或输入 /'
+                            : '输入消息',
                         hintStyle: TextStyle(fontSize: 12.5, color: context.hermes.textDim),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -635,19 +485,17 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     ),
                   ),
 
-                  // 语音听写按钮 (Mic: 短按听写，长按进入 Live Mode)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: GestureDetector(
-                      onLongPress: widget.isConnected ? widget.onOpenLiveVoice : null,
-                      child: IconButton(
-                        tooltip: _listening ? '正在听写...' : '轻按听写，长按进入 Live Mode 实时语音',
-                        onPressed: widget.isConnected && !_listening && !_sending ? _toggleVoice : null,
-                        icon: Icon(
-                          _listening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                          size: 20,
-                          color: _listening ? context.hermes.warning : context.hermes.textMuted,
-                        ),
+                    child: IconButton(
+                      tooltip: _listening ? '正在听写' : '语音听写',
+                      onPressed: widget.draftReady && !_listening && !_sending
+                          ? _toggleVoice
+                          : null,
+                      icon: Icon(
+                        _listening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                        size: 20,
+                        color: _listening ? context.hermes.warning : context.hermes.textMuted,
                       ),
                     ),
                   ),
@@ -667,7 +515,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                               style: IconButton.styleFrom(
                                 backgroundColor: context.hermes.danger,
                                 foregroundColor: context.hermes.onPrimary,
-                                minimumSize: const Size(36, 36),
+                                minimumSize: const Size(44, 44),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             )
@@ -681,13 +529,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                       child: CircularProgressIndicator(strokeWidth: 2, color: context.hermes.onPrimary),
                                     )
                                   : const Icon(Icons.arrow_upward_rounded, size: 18),
-                              tooltip: '发送指令',
+                              tooltip: '发送消息',
                               style: IconButton.styleFrom(
                                 backgroundColor: context.hermes.primary,
                                 disabledBackgroundColor: context.hermes.surfaceLight,
                                 foregroundColor: context.hermes.onPrimary,
                                 disabledForegroundColor: context.hermes.textDim,
-                                minimumSize: const Size(36, 36),
+                                minimumSize: const Size(44, 44),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             ),

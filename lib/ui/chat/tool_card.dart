@@ -3,35 +3,105 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme.dart';
 import '../../models/chat_message.dart';
+import '../hermes_sheet.dart';
 import 'ansi_terminal_view.dart';
 import 'diff_card_view.dart';
+import 'thinking_bubble.dart';
 
-class ToolActivitySummary extends StatelessWidget {
-  const ToolActivitySummary({super.key, required this.calls});
+class ReplyActivity extends StatelessWidget {
+  const ReplyActivity({
+    super.key,
+    required this.calls,
+    required this.thinking,
+  });
 
   final List<ToolCallInfo> calls;
+  final String thinking;
 
   @override
   Widget build(BuildContext context) {
-    final running = calls.where((call) => call.isRunning).lastOrNull;
     final failures = calls.where((call) => call.hasFailed).length;
-    return ExpansionTile(
-      leading: Icon(
-        failures == 0 ? Icons.terminal_rounded : Icons.error_outline_rounded,
-        color: failures == 0 ? context.hermes.textMuted : context.hermes.danger,
-        size: 20,
-      ),
-      title: Text(failures == 0
-          ? '${calls.length} 项工具调用'
-          : '${calls.length} 项工具调用 · $failures 项失败'),
-      subtitle: running == null
-          ? null
-          : Text('正在执行 · ${running.humanActionSummary}',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-      tilePadding: EdgeInsets.zero,
+    final running = calls.any((call) => call.isRunning);
+    final label = running
+        ? '执行过程 · 正在调用工具'
+        : calls.isEmpty
+            ? '执行过程 · 思考'
+            : '执行过程 · ${calls.length} 项工具调用';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final call in calls) ToolCard(key: ValueKey(call.id), toolCall: call),
+        if (failures > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline, size: 16, color: context.hermes.danger),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    '$failures 项工具执行失败',
+                    style: TextStyle(color: context.hermes.danger, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ListTile(
+          leading: const Icon(Icons.terminal_rounded, size: 18),
+          title: Text(
+            label,
+            style: TextStyle(color: context.hermes.textMuted, fontSize: 13),
+          ),
+          dense: true,
+          minLeadingWidth: 16,
+          contentPadding: EdgeInsets.zero,
+          trailing: const Icon(Icons.expand_more_rounded, size: 18),
+          onTap: () => _showDetails(context),
+        ),
       ],
+    );
+  }
+
+  void _showDetails(BuildContext context) {
+    showHermesSheet<void>(
+      context,
+      (sheetContext) => FractionallySizedBox(
+        heightFactor: .76,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('执行过程',
+                          style: Theme.of(sheetContext).textTheme.titleLarge),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: '关闭执行过程',
+                      onPressed: () => Navigator.pop(sheetContext),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    if (thinking.isNotEmpty) ThinkingBubble(thinking: thinking),
+                    for (final call in calls)
+                      ToolCard(key: ValueKey(call.id), toolCall: call),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

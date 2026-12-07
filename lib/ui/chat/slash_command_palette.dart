@@ -51,6 +51,13 @@ class SlashCommandPalette extends StatelessWidget {
       icon: Icons.storage_rounded,
     ),
     SlashCommandItem(
+      slash: '/logs',
+      label: '系统错误日志',
+      description: '查看最近的系统错误',
+      prompt: '排查 journalctl -p err -n 10 最近的系统错误记录。',
+      icon: Icons.receipt_long_outlined,
+    ),
+    SlashCommandItem(
       slash: '/git',
       label: 'Git 仓库状态',
       description: '查看当前分支与工作区未提交的文件变更',

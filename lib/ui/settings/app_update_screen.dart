@@ -275,7 +275,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     return Scaffold(
       backgroundColor: context.hermes.background,
       appBar: AppBar(
-        title: const Text('App 固件与在线更新'),
+        title: const Text('检查更新'),
         backgroundColor: context.hermes.surfaceGlass,
       ),
       body: ListView(

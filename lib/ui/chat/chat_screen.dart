@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
@@ -10,6 +11,7 @@ import '../../models/chat_message.dart';
 import '../../models/session.dart';
 import '../../services/hermes_gateway_service.dart';
 import '../settings/model_picker_sheet.dart';
+import '../settings/agent_workspace_screen.dart';
 import '../sessions/session_drawer.dart';
 import '../hermes_sheet.dart';
 import 'chat_reply_reader.dart';
@@ -17,7 +19,6 @@ import 'chat_search_sheet.dart';
 import 'chat_conversation_layout.dart';
 import 'chat_stream_buffer.dart';
 import 'chat_input_bar.dart';
-import 'thinking_bubble.dart';
 import 'tool_card.dart';
 import 'active_tasks_banner.dart';
 import 'context_meter_chip.dart';
@@ -1738,19 +1739,42 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Text(time,
               style: TextStyle(fontSize: 12, color: context.hermes.textDim)),
           ),
-        if (message.content.trim().isNotEmpty) ...[
-          IconButton(
-            icon: const Icon(Icons.copy_rounded, size: 17),
-            tooltip: '复制消息',
-            onPressed: () => _copyToClipboard(message.content, '已复制消息'),
+        if (message.content.trim().isNotEmpty)
+          Builder(
+            builder: (buttonContext) {
+              void openActions() {
+                final box = buttonContext.findRenderObject()! as RenderBox;
+                _openMessageMenu(
+                  message,
+                  box.localToGlobal(box.size.bottomLeft(Offset.zero)),
+                  canRegenerate,
+                );
+              }
+
+              return Semantics(
+                customSemanticsActions: {
+                  const CustomSemanticsAction(label: '消息操作'): openActions,
+                },
+                child: Tooltip(
+                  message: '复制消息，长按查看更多操作',
+                  triggerMode: TooltipTriggerMode.manual,
+                  child: InkWell(
+                    onTap: () => _copyToClipboard(message.content, '已复制消息'),
+                    onLongPress: openActions,
+                    borderRadius: BorderRadius.circular(24),
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(
+                        Icons.copy_rounded,
+                        size: 17,
+                        color: context.hermes.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
-          PopupMenuButton<String>(
-            tooltip: '消息操作',
-            icon: const Icon(Icons.more_horiz_rounded, size: 20),
-            itemBuilder: (_) => _messageMenu(message, canRegenerate),
-            onSelected: (action) => _handleMessageAction(message, action),
-          ),
-        ],
       ],
     );
   }
@@ -1769,42 +1793,78 @@ class _ChatScreenState extends State<ChatScreen> {
   // ==========================================
   // UI 构件
   // ==========================================
-  Widget _buildTelemetryBadge() {
-    Color dotColor;
-    String statusText;
-
-    switch (_connectionStatus) {
-      case ConnectionStatus.connected:
-        dotColor = context.hermes.accent;
-        statusText = _currentModel.isEmpty ? "在线 · 就绪" : _currentModel.split('/').last;
-        break;
-      case ConnectionStatus.connecting:
-      case ConnectionStatus.reconnecting:
-        dotColor = context.hermes.warning;
-        statusText = "网关重连中...";
-        break;
-      case ConnectionStatus.disconnected:
-      case ConnectionStatus.error:
-      default:
-        dotColor = context.hermes.danger;
-        statusText = "网关未就绪";
-        break;
+  Future<void> _retryConnection() async {
+    final sessionId = _activeSession?.id;
+    if (sessionId == null || _connectionStatus == ConnectionStatus.connecting) {
+      return;
     }
+    final scope = _storageScope;
+    setState(() {
+      _connectionStatus = ConnectionStatus.connecting;
+      _recoverAfterDisconnect = true;
+    });
+    try {
+      await widget.gatewayService.connectWebSocket(sessionId);
+    } catch (_) {
+      if (mounted && scope == _storageScope && _activeSession?.id == sessionId) {
+        setState(() => _connectionStatus = ConnectionStatus.error);
+      }
+    }
+  }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.circle, size: 7, color: dotColor),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            statusText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
-          ),
+  PreferredSizeWidget? _buildConnectionNotice() {
+    final status = _connectionStatus;
+    if (_activeSession == null || status == ConnectionStatus.connected) {
+      return null;
+    }
+    final connecting = status == ConnectionStatus.connecting;
+    final label = switch (status) {
+      ConnectionStatus.connecting => '正在连接',
+      ConnectionStatus.reconnecting => '连接中断，正在重连',
+      _ => '连接已断开',
+    };
+    final height =
+        (MediaQuery.textScalerOf(context).scale(30) + 8).clamp(48.0, double.infinity);
+    return PreferredSize(
+      preferredSize: Size.fromHeight(height),
+      child: Container(
+        constraints: BoxConstraints(minHeight: height),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        color: context.hermes.surface,
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_outlined, size: 18, color: context.hermes.warning),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, style: TextStyle(color: context.hermes.textMain))),
+            if (!connecting)
+              TextButton(onPressed: _retryConnection, child: const Text('重试')),
+          ],
         ),
-      ],
+      ),
+    );
+  }
+
+  PreferredSizeWidget? _buildAppBarBottom() {
+    final notice = _buildConnectionNotice();
+    final showTabs = _tabStripEnabled && _openTabs.length > 1;
+    if (!showTabs) return notice;
+
+    return PreferredSize(
+      preferredSize: Size.fromHeight(
+        (notice?.preferredSize.height ?? 0) + SessionTabStrip.height,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (notice != null) notice,
+          SessionTabStrip(
+            tabs: _openTabs,
+            activeSessionId: _activeSession?.id ?? '',
+            onSelectTab: _switchSession,
+            onCloseTab: _closeTab,
+          ),
+        ],
+      ),
     );
   }
 
@@ -1934,6 +1994,20 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  void _openScheduledTasks() {
+    final sessionId = _activeSession?.id;
+    if (sessionId == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AgentWorkspaceScreen(
+          gateway: widget.gatewayService,
+          sessionId: sessionId,
+          showScheduledTasks: true,
+        ),
+      ),
+    );
+  }
+
   void _openProjectsKanban() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -1955,400 +2029,99 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Future<void> _showSessionInfoAndModelSheet() async {
-    final openModelPicker = await showHermesSheet<bool>(
+  Future<void> _showSessionDetails() async {
+    final session = _activeSession;
+    if (session == null) return;
+    final action = await showHermesSheet<String>(
       context,
-      (ctx) => SafeArea(
+      (sheetContext) => SafeArea(
+        top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _activeSession?.title ?? 'Hermes 对话',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: context.hermes.textMain,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '会话 ID: ${_activeSession?.id ?? "未绑定"}',
-                          style: TextStyle(fontSize: 11, color: context.hermes.textDim),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: '重命名',
-                    icon: Icon(Icons.edit_outlined, size: 18, color: context.hermes.textMuted),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _renameCurrentSession();
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // 模型卡片
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.hermes.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: context.hermes.borderSubtle),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: context.hermes.accent.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(Icons.auto_awesome_rounded, color: context.hermes.accent, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('当前驱动模型', style: TextStyle(fontSize: 11, color: context.hermes.textMuted)),
-                          const SizedBox(height: 2),
-                          Text(
-                            _currentModel.isEmpty ? '默认模型' : _currentModel,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    FilledButton.tonal(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: context.hermes.surfaceLight,
-                        visualDensity: VisualDensity.compact,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: Text('切换', style: TextStyle(fontSize: 12, color: context.hermes.accent)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // 上下文容量透视
+              Text(session.title, style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              SelectableText('会话 ID：${session.id}'),
               if (widget.gatewayService.supportsJsonRpc) ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: context.hermes.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: context.hermes.borderSubtle),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.pie_chart_outline_rounded, size: 16, color: context.hermes.primaryLight),
-                              const SizedBox(width: 6),
-                              Text('上下文容量深度透视',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
-                            ],
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              _sendMessageWithAttachments(
-                                '请将我们之前的关键决策、重要参数与系统状态总结提炼为一份精简备忘录，帮助压缩上下文，以便后续高效协作。',
-                                const [],
-                              );
-                            },
-                            child: Text('✨ 智能压缩', style: TextStyle(fontSize: 12, color: context.hermes.accent)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ContextMeterChip(
-                        gateway: widget.gatewayService,
-                        sessionId: _activeSession?.id ?? '',
-                        onSendCompactionPrompt: (p) => _sendMessageWithAttachments(p, const []),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 16),
+                ContextMeterChip(
+                  gateway: widget.gatewayService,
+                  sessionId: session.id,
+                  onSendCompactionPrompt: (prompt) =>
+                      _sendMessageWithAttachments(prompt, const []),
                 ),
-                const SizedBox(height: 12),
               ],
-
-              // 企业级进阶功能矩阵 (Live Mode, Kanban, Usage)
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _openLiveVoice();
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: context.hermes.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: context.hermes.borderSubtle),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(Icons.graphic_eq_rounded, color: context.hermes.textMuted, size: 20),
-                            const SizedBox(height: 4),
-                            Text('Live 实时语音', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _openProjectsKanban();
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: context.hermes.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: context.hermes.borderSubtle),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(Icons.dashboard_customize_outlined, color: context.hermes.accent, size: 20),
-                            const SizedBox(height: 4),
-                            Text('项目任务看板', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _openUsageSpend();
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: context.hermes.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: context.hermes.borderSubtle),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(Icons.query_stats_rounded, color: context.hermes.textMuted, size: 20),
-                            const SizedBox(height: 4),
-                            Text('算力开销大盘', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
               const SizedBox(height: 12),
-
-              // 控制台与清理动作
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: BorderSide(color: context.hermes.borderSubtle),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      icon: Icon(Icons.developer_board_rounded, size: 18, color: context.hermes.accent),
-                      label: Text('工作区控制台', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _scaffoldKey.currentState?.openEndDrawer();
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: BorderSide(color: context.hermes.borderSubtle),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      icon: Icon(Icons.cleaning_services_outlined, size: 18, color: context.hermes.warning),
-                      label: Text('清空历史消息', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _clearCurrentMessages();
-                      },
-                    ),
-                  ),
-                ],
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('重命名'),
+                onTap: () => Navigator.pop(sheetContext, 'rename'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.file_download_outlined),
+                title: const Text('导出对话'),
+                onTap: () => Navigator.pop(sheetContext, 'export'),
+              ),
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: sheetContext.hermes.danger),
+                title: Text('清空对话', style: TextStyle(color: sheetContext.hermes.danger)),
+                onTap: () => Navigator.pop(sheetContext, 'clear'),
               ),
             ],
           ),
         ),
       ),
     );
-    if (mounted && openModelPicker == true) await _showModelPicker();
+    if (!mounted || _activeSession?.id != session.id) return;
+    switch (action) {
+      case 'rename':
+        _renameCurrentSession();
+      case 'export':
+        _exportCurrentSession();
+      case 'clear':
+        _clearCurrentMessages();
+    }
   }
 
   Widget _buildEmptyWelcomeState() {
-    final quickCards = <({IconData icon, Color color, String title, String subtitle, VoidCallback onTap})>[
+    const examples = [
       (
-        icon: Icons.monitor_heart_rounded,
-        color: context.hermes.accent,
-        title: '服务器健康巡检',
-        subtitle: 'CPU / 内存 / 磁盘 / 负载全景扫描',
-        onTap: () => _sendMessageWithAttachments(
-              '请执行一次全面的 Linux 服务器健康巡检，检查 CPU 负载、内存余量、磁盘占用以及异常系统服务，并给出简明诊断报告。',
-              const [],
-            ),
+        label: '检查服务器状态',
+        prompt: '请检查服务器的 CPU、内存、磁盘和系统服务，并总结需要关注的问题。',
       ),
       (
-        icon: Icons.layers_rounded,
-        color: context.hermes.textMuted,
-        title: '容器与服务诊断',
-        subtitle: '排查 Docker 容器状态与异常日志',
-        onTap: () => _sendMessageWithAttachments(
-              '请检查当前服务器 Docker 容器与核心 systemd 服务运行状态，若有异常重启或错误日志请标出原因。',
-              const [],
-            ),
-      ),
-      (
-        icon: Icons.developer_board_rounded,
-        color: context.hermes.primaryLight,
-        title: '工作区控制台',
-        subtitle: '浏览远程文件树、终端与产出工件',
-        onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
-      ),
-      (
-        icon: Icons.graphic_eq_rounded,
-        color: context.hermes.textMuted,
-        title: 'Live 实时语音',
-        subtitle: '开启全双工拟人语音特工对话',
-        onTap: _openLiveVoice,
+        label: '排查容器异常',
+        prompt: '请检查 Docker 容器状态，列出异常退出的容器并总结相关日志。',
       ),
     ];
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                gradient: context.hermes.assistantBubbleGradient,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: context.hermes.border),
-                boxShadow: [context.hermes.primaryGlow],
-              ),
-              child: Icon(Icons.auto_awesome_rounded,
-                  size: 28, color: context.hermes.accent),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              "Hermes Agent 已就绪",
-              style: TextStyle(
-                color: context.hermes.textMain,
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              "点击下方场景卡片即刻启动，或直接输入指令",
-              style: TextStyle(color: context.hermes.textDim, fontSize: 12.5),
-            ),
-            const SizedBox(height: 20),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final twoColumns = constraints.maxWidth >=
-                    MediaQuery.textScalerOf(context).scale(200);
-                final cardWidth = twoColumns
-                    ? (constraints.maxWidth - 10) / 2
-                    : constraints.maxWidth;
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final card in quickCards)
-                      SizedBox(
-                        width: cardWidth,
-                        child: Card(
-                          margin: EdgeInsets.zero,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              card.onTap();
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(card.icon, size: 20, color: card.color),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    card.title,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    card.subtitle,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: context.hermes.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
+            Text('开始对话', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final example in examples)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    onPressed: _loadedDrafts.contains(_activeSession?.id)
+                        ? () => _stageCommand(example.prompt)
+                        : null,
+                    child: Text(example.label),
+                  ),
+              ],
             ),
           ],
         ),
@@ -2371,7 +2144,6 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
-    final compact = width < 390;
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: context.hermes.background,
@@ -2390,218 +2162,107 @@ class _ChatScreenState extends State<ChatScreen> {
           },
         ),
         titleSpacing: 0,
-        title: InkWell(
-          onTap: _showSessionInfoAndModelSheet,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+        title: Tooltip(
+          message: '切换模型',
+          child: InkWell(
+            onTap: _showModelPicker,
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Flexible(
-                      child: Text(
-                        _activeSession?.title ?? "Hermes Agent",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.hermes.textMain),
-                      ),
+                    Text(
+                      _activeSession?.title ?? 'Hermes',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).appBarTheme.titleTextStyle,
                     ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: context.hermes.textDim),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _currentModel.isEmpty
+                                ? '选择模型'
+                                : _currentModel.split('/').last,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
+                          ),
+                        ),
+                        Icon(Icons.expand_more_rounded, size: 16, color: context.hermes.textMuted),
+                      ],
+                    ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                _buildTelemetryBadge(),
-              ],
+              ),
             ),
           ),
         ),
+        bottom: _buildAppBarBottom(),
         actions: [
-          // 新建会话按钮
           IconButton(
-            icon: Icon(Icons.edit_square, size: 19, color: context.hermes.textMain),
-            tooltip: "新建对话",
+            icon: const Icon(Icons.edit_square, size: 20),
+            tooltip: '新建对话',
             onPressed: _createNewSession,
           ),
-
-          IconButton(
-            tooltip: '会话内搜索',
-            icon: const Icon(Icons.search_rounded, size: 21),
-            onPressed: _messages.isEmpty ? null : _showChatSearch,
-          ),
-          if (!compact)
-            IconButton(
-            tooltip: '工作区',
-            icon: const Icon(Icons.developer_board_outlined, size: 21),
-            onPressed: _activeSession == null ? null : () {
-              FocusManager.instance.primaryFocus?.unfocus();
-              _scaffoldKey.currentState?.openEndDrawer();
-            },
-          ),
-          // 会话与控制菜单
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_horiz_rounded, size: 21, color: context.hermes.textMain),
-            color: context.hermes.surfaceElevated,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            onSelected: (val) {
-              if (val == 'live') {
-                _openLiveVoice();
-              } else if (val == 'kanban') {
-                _openProjectsKanban();
-              } else if (val == 'usage') {
-                _openUsageSpend();
-              } else if (val == 'workspace') {
-                _scaffoldKey.currentState?.openEndDrawer();
-              } else if (val == 'model') {
-                _showModelPicker();
-              } else if (val == 'rename') {
-                _renameCurrentSession();
-              } else if (val == 'export') {
-                _exportCurrentSession();
-              } else if (val == 'clear') {
-                _clearCurrentMessages();
-              } else if (val == 'system_settings') {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => SystemSettingsScreen(
-                      gatewayService: widget.gatewayService,
-                      onConfigChanged: () {
-                        _loadOrRestoreSession();
-                        _loadCurrentModel();
-                        _storage.getTabStripEnabled().then((v) {
-                          if (mounted) setState(() => _tabStripEnabled = v);
-                        });
-                      },
+            tooltip: '更多',
+            icon: const Icon(Icons.more_horiz_rounded, size: 22),
+            onSelected: (value) {
+              switch (value) {
+                case 'search':
+                  _showChatSearch();
+                case 'details':
+                  _showSessionDetails();
+                case 'voice':
+                  _openLiveVoice();
+                case 'workspace':
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  _scaffoldKey.currentState?.openEndDrawer();
+                case 'settings':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SystemSettingsScreen(
+                        gatewayService: widget.gatewayService,
+                        onConfigChanged: () {
+                          _loadOrRestoreSession();
+                          _loadCurrentModel();
+                          _storage.getTabStripEnabled().then((value) {
+                            if (mounted) setState(() => _tabStripEnabled = value);
+                          });
+                        },
+                      ),
                     ),
-                  ),
-                );
+                  );
               }
             },
-            itemBuilder: (context) => [
-              if (compact && _activeSession != null)
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'search',
+                enabled: _messages.isNotEmpty || _hasOlder,
+                child: const Text('搜索当前对话'),
+              ),
+              if (_activeSession != null) ...[
+                const PopupMenuItem(value: 'details', child: Text('会话详情')),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'voice',
+                  enabled: _connectionStatus == ConnectionStatus.connected,
+                  child: const Text('实时语音'),
+                ),
                 const PopupMenuItem(value: 'workspace', child: Text('工作区')),
-              ...[
-              PopupMenuItem(
-                value: 'live',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.graphic_eq_rounded, size: 16, color: context.hermes.textMuted),
-                    const SizedBox(width: 10),
-                    Text('Live Mode 实时拟人语音', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'kanban',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.dashboard_customize_outlined, size: 16, color: context.hermes.accent),
-                    const SizedBox(width: 10),
-                    Text('项目与特工任务看板', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'usage',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.query_stats_rounded, size: 16, color: context.hermes.textMuted),
-                    const SizedBox(width: 10),
-                    Text('Token 用量与开销大盘', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                enabled: false,
-                height: 1,
-                child: Divider(color: context.hermes.borderSubtle, height: 1),
-              ),
-              PopupMenuItem(
-                value: 'model',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.auto_awesome_rounded, size: 16, color: context.hermes.accent),
-                    const SizedBox(width: 10),
-                    Text('切换 AI 模型', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'rename',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.edit_outlined, size: 16, color: context.hermes.textMuted),
-                    const SizedBox(width: 10),
-                    Text('重命名当前会话', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'export',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.file_download_outlined, size: 16, color: context.hermes.primaryLight),
-                    const SizedBox(width: 10),
-                    Text('导出对话 (Markdown)', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'clear',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.cleaning_services_outlined, size: 16, color: context.hermes.warning),
-                    const SizedBox(width: 10),
-                    Text('清空当前对话消息', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                enabled: false,
-                height: 1,
-                child: Divider(color: context.hermes.borderSubtle, height: 1),
-              ),
-              PopupMenuItem(
-                value: 'system_settings',
-                height: 38,
-                child: Row(
-                  children: [
-                    Icon(Icons.settings_rounded, size: 16, color: context.hermes.textMuted),
-                    const SizedBox(width: 10),
-                    Text('系统设置与控制中枢',
-                        style: TextStyle(
-                            fontSize: 13,
-                            color: context.hermes.textMain)),
-                  ],
-                ),
-              ),
               ],
+              const PopupMenuItem(value: 'settings', child: Text('设置')),
             ],
           ),
           const SizedBox(width: 4),
         ],
-        bottom: _tabStripEnabled && _openTabs.length > 1
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(SessionTabStrip.height),
-                child: SessionTabStrip(
-                  tabs: _openTabs,
-                  activeSessionId: _activeSession?.id ?? '',
-                  onSelectTab: _switchSession,
-                  onCloseTab: _closeTab,
-                ),
-              )
-            : null,
       ),
       drawer: wide ? null : _buildHistory(),
       endDrawer: _activeSession == null
@@ -2611,6 +2272,9 @@ class _ChatScreenState extends State<ChatScreen> {
               sessionId: _activeSession!.id,
               messages: _messages,
               onSendCommand: (cmd) => _sendMessageWithAttachments(cmd, const []),
+              onOpenSchedules: _openScheduledTasks,
+              onOpenProjects: _openProjectsKanban,
+              onOpenUsage: _openUsageSpend,
             ),
       body: Row(
         children: [
@@ -2636,6 +2300,7 @@ class _ChatScreenState extends State<ChatScreen> {
       {required bool isLatest}) {
     final isUser = msg.role == MessageRole.user;
     final canRegenerate = !isUser && isLatest;
+    final showAvatar = !isUser && MediaQuery.sizeOf(context).width >= 600;
     return RepaintBoundary(
       key: ObjectKey(msg),
       child: Padding(
@@ -2646,7 +2311,7 @@ class _ChatScreenState extends State<ChatScreen> {
               isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
           children: [
             // Assistant 头像
-            if (!isUser) ...[
+            if (showAvatar) ...[
               Container(
                 width: 30,
                 height: 30,
@@ -2771,13 +2436,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                     ),
-                  if (!isUser && msg.toolCalls.isNotEmpty)
-                    ToolActivitySummary(calls: msg.toolCalls),
-                  if (!isUser && msg.thinking.isNotEmpty)
-                    ThinkingBubble(
-                      thinking: msg.thinking,
-                      isStreaming: msg.isStreaming,
-                    ),
+                  if (!isUser &&
+                      (msg.toolCalls.isNotEmpty || msg.thinking.isNotEmpty))
+                    ReplyActivity(calls: msg.toolCalls, thinking: msg.thinking),
                   if (!msg.isStreaming)
                     _buildMessageActions(msg, canRegenerate: canRegenerate),
                 ],
@@ -2947,7 +2608,6 @@ class _ChatScreenState extends State<ChatScreen> {
         onSend: _sendMessageWithAttachments,
         isStreaming: _isCurrentlyStreaming,
         onStop: _stopGeneration,
-        onOpenLiveVoice: _openLiveVoice,
         replyQuote: _replyQuotes[_activeSession?.id],
         onClearReplyQuote: () {
           final id = _activeSession?.id;

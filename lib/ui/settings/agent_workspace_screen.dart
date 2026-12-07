@@ -7,14 +7,25 @@ import '../../services/hermes_gateway_service.dart';
 class AgentWorkspaceScreen extends StatefulWidget {
   final HermesGatewayService gateway;
   final String sessionId;
-  const AgentWorkspaceScreen({super.key, required this.gateway, required this.sessionId});
+  final bool showScheduledTasks;
+
+  const AgentWorkspaceScreen({
+    super.key,
+    required this.gateway,
+    required this.sessionId,
+    this.showScheduledTasks = false,
+  });
 
   @override
   State<AgentWorkspaceScreen> createState() => _AgentWorkspaceScreenState();
 }
 
 class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 5, vsync: this);
+  late final TabController _tabs = TabController(
+    length: 5,
+    initialIndex: widget.showScheduledTasks ? 3 : 0,
+    vsync: this,
+  );
   final HermesStorage _storage = HermesStorage();
   bool _busy = false;
   String? _error;
@@ -59,9 +70,8 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
 
   Future<void> _refresh() async {
     final localMemories = await _storage.getMemoryEntries();
-    if (mounted) {
-      setState(() => _memories = localMemories);
-    }
+    if (!mounted) return;
+    setState(() => _memories = localMemories);
 
     if (!widget.gateway.supportsJsonRpc || widget.sessionId.isEmpty) {
       setState(() => _error = '当前会话未连接到支持 JSON-RPC 的 Hermes 网关。请升级网关并重新连接后使用 Agent 管理功能。');

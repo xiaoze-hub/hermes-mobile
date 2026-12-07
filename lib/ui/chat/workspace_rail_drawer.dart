@@ -23,6 +23,9 @@ class WorkspaceRailDrawer extends StatefulWidget {
   final String sessionId;
   final List<ChatMessage> messages;
   final Function(String) onSendCommand;
+  final VoidCallback onOpenSchedules;
+  final VoidCallback onOpenProjects;
+  final VoidCallback onOpenUsage;
 
   const WorkspaceRailDrawer({
     super.key,
@@ -30,6 +33,9 @@ class WorkspaceRailDrawer extends StatefulWidget {
     required this.sessionId,
     required this.messages,
     required this.onSendCommand,
+    required this.onOpenSchedules,
+    required this.onOpenProjects,
+    required this.onOpenUsage,
   });
 
   @override
@@ -115,54 +121,32 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
       child: SafeArea(
         child: Column(
           children: [
-            // 顶栏：工作区侧轨信息
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: context.hermes.border)),
-              ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
               child: Row(
                 children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      gradient: context.hermes.userBubbleGradient,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(Icons.developer_board_rounded,
-                        color: context.hermes.textMain, size: 16),
+                  Expanded(
+                    child: Text('工作区', style: Theme.of(context).textTheme.titleLarge),
                   ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'WORKSPACE RAILS',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: context.hermes.textMain,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                      Text(
-                        '桌面级工作区控制舱',
-                        style: TextStyle(fontSize: 10, color: context.hermes.textDim),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
                   IconButton(
-                    icon: Icon(Icons.close_rounded,
-                        size: 20, color: context.hermes.textDim),
+                    icon: const Icon(Icons.close),
+                    tooltip: '关闭工作区',
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
             ),
-
-            // Tab 切换：[终端] [文件] [工件]
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  _workspaceShortcut('计划任务', widget.onOpenSchedules),
+                  _workspaceShortcut('项目看板', widget.onOpenProjects),
+                  _workspaceShortcut('用量与费用', widget.onOpenUsage),
+                ],
+              ),
+            ),
             TabBar(
               controller: _tabController,
               indicatorColor: context.hermes.accent,
@@ -171,9 +155,9 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
               labelStyle:
                   const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               tabs: const [
-                Tab(icon: Icon(Icons.terminal_rounded, size: 16), text: '终端控制'),
-                Tab(icon: Icon(Icons.folder_open_rounded, size: 16), text: '工作区文件'),
-                Tab(icon: Icon(Icons.category_rounded, size: 16), text: '会话工件'),
+                Tab(icon: Icon(Icons.terminal_rounded, size: 16), text: '终端'),
+                Tab(icon: Icon(Icons.folder_open_rounded, size: 16), text: '文件'),
+                Tab(icon: Icon(Icons.category_rounded, size: 16), text: '工件'),
               ],
             ),
 
@@ -190,6 +174,16 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _workspaceShortcut(String label, VoidCallback open) {
+    return TextButton(
+      onPressed: () {
+        Navigator.pop(context);
+        open();
+      },
+      child: Text(label),
     );
   }
 
