@@ -57,7 +57,7 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: HermesTheme.surfaceElevated,
+      backgroundColor: context.hermes.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -69,20 +69,20 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
           children: [
             Row(
               children: [
-                const Icon(Icons.pie_chart_outline_rounded,
-                    color: HermesTheme.accent, size: 20),
+                Icon(Icons.pie_chart_outline_rounded,
+                    color: context.hermes.accent, size: 20),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   '会话上下文 Token 透视盘',
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: HermesTheme.textMain),
+                      color: context.hermes.textMain),
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.refresh_rounded,
-                      size: 18, color: HermesTheme.textDim),
+                  icon: Icon(Icons.refresh_rounded,
+                      size: 18, color: context.hermes.textDim),
                   onPressed: () {
                     Navigator.pop(ctx);
                     _fetchContext();
@@ -94,9 +94,9 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: HermesTheme.surface,
+                color: context.hermes.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: HermesTheme.borderSubtle),
+                border: Border.all(color: context.hermes.borderSubtle),
               ),
               child: Column(
                 children: [
@@ -105,8 +105,8 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
                     children: [
                       Text(
                         '模型: $model',
-                        style: const TextStyle(
-                            fontSize: 12, color: HermesTheme.textMuted),
+                        style: TextStyle(
+                            fontSize: 12, color: context.hermes.textMuted),
                       ),
                       Text(
                         '${percent.toStringAsFixed(1)}% 已用',
@@ -114,10 +114,10 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: percent > 80
-                              ? HermesTheme.danger
+                              ? context.hermes.danger
                               : (percent > 60
-                                  ? HermesTheme.warning
-                                  : HermesTheme.accent),
+                                  ? context.hermes.warning
+                                  : context.hermes.accent),
                         ),
                       ),
                     ],
@@ -125,12 +125,12 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
                   const SizedBox(height: 8),
                   LinearProgressIndicator(
                     value: percent / 100,
-                    backgroundColor: HermesTheme.surfaceLight,
+                    backgroundColor: context.hermes.surfaceLight,
                     color: percent > 80
-                        ? HermesTheme.danger
+                        ? context.hermes.danger
                         : (percent > 60
-                            ? HermesTheme.warning
-                            : HermesTheme.accent),
+                            ? context.hermes.warning
+                            : context.hermes.accent),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -138,17 +138,17 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
                     children: [
                       Text(
                         '当前: $used Tokens',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             fontFamily: 'monospace',
-                            color: HermesTheme.textDim),
+                            color: context.hermes.textDim),
                       ),
                       Text(
                         '窗口上限: $max Tokens',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             fontFamily: 'monospace',
-                            color: HermesTheme.textDim),
+                            color: context.hermes.textDim),
                       ),
                     ],
                   ),
@@ -158,7 +158,7 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
             const SizedBox(height: 16),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: HermesTheme.primary,
+                backgroundColor: context.hermes.primary,
                 minimumSize: const Size.fromHeight(40),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
@@ -200,23 +200,23 @@ class _ContextMeterChipState extends State<ContextMeterChip> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
         decoration: BoxDecoration(
-          color: HermesTheme.surfaceLight,
+          color: context.hermes.surfaceLight,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: HermesTheme.borderSubtle, width: 0.8),
+          border: Border.all(color: context.hermes.borderSubtle, width: 0.8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.data_usage_rounded,
                 size: 12,
-                color: percent > 80 ? HermesTheme.danger : HermesTheme.accent),
+                color: percent > 80 ? context.hermes.danger : context.hermes.accent),
             const SizedBox(width: 4),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 10,
-                color: HermesTheme.textMuted,
+                color: context.hermes.textMuted,
               ),
             ),
           ],

@@ -75,7 +75,7 @@ class _SessionTabStripState extends State<SessionTabStrip> {
     final selected = session.id == widget.activeSessionId;
     return Material(
       key: selected ? _activeTab : ValueKey(session.id),
-      color: selected ? HermesTheme.userMessageBackground : HermesTheme.surface,
+      color: selected ? context.hermes.userMessageBackground : context.hermes.surface,
       borderRadius: BorderRadius.circular(10),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -114,7 +114,7 @@ class _SessionTabStripState extends State<SessionTabStrip> {
                   style: TextStyle(
                     fontSize: 13,
                     color:
-                        selected ? HermesTheme.textMain : HermesTheme.textMuted,
+                        selected ? context.hermes.textMain : context.hermes.textMuted,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),

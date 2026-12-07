@@ -211,21 +211,21 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
     Color orbColor;
     switch (_state) {
       case LiveVoiceState.ready:
-        orbColor = HermesTheme.primary;
+        orbColor = context.hermes.primary;
         break;
       case LiveVoiceState.listening:
-        orbColor = HermesTheme.accent;
+        orbColor = context.hermes.accent;
         break;
       case LiveVoiceState.thinking:
-        orbColor = HermesTheme.warning;
+        orbColor = context.hermes.warning;
         break;
       case LiveVoiceState.speaking:
-        orbColor = HermesTheme.textMuted;
+        orbColor = context.hermes.textMuted;
         break;
     }
 
     return Scaffold(
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       body: SafeArea(
         child: Stack(
           children: [
@@ -237,25 +237,25 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: HermesTheme.textDim, size: 24),
+                    icon: Icon(Icons.close_rounded, color: context.hermes.textDim, size: 24),
                     onPressed: () => Navigator.pop(context),
                   ),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: HermesTheme.surfaceLight,
+                      color: context.hermes.surfaceLight,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: HermesTheme.borderSubtle, width: 0.8),
+                      border: Border.all(color: context.hermes.borderSubtle, width: 0.8),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.auto_awesome_rounded, size: 12, color: HermesTheme.accent),
+                        Icon(Icons.auto_awesome_rounded, size: 12, color: context.hermes.accent),
                         const SizedBox(width: 5),
                         Text(
                           widget.currentModel.isEmpty ? 'Hermes Live' : widget.currentModel.split('/').last,
-                          style: const TextStyle(fontSize: 11, color: HermesTheme.textMain, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 11, color: context.hermes.textMain, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -264,7 +264,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                   IconButton(
                     icon: Icon(
                       _autoListenLoop ? Icons.all_inclusive_rounded : Icons.touch_app_rounded,
-                      color: _autoListenLoop ? HermesTheme.accent : HermesTheme.textDim,
+                      color: _autoListenLoop ? context.hermes.accent : context.hermes.textDim,
                       size: 20,
                     ),
                     tooltip: _autoListenLoop ? '全自动双工循环开启' : '单次手动点按模式',
@@ -336,7 +336,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                               colors: [
                                 orbColor,
                                 orbColor.withOpacity(0.7),
-                                HermesTheme.surfaceLight,
+                                context.hermes.surfaceLight,
                               ],
                             ),
                             boxShadow: [
@@ -357,7 +357,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                                           ? Icons.psychology_rounded
                                           : Icons.touch_app_rounded)),
                               size: 44,
-                              color: Colors.white,
+                              color: context.hermes.onPrimary,
                             ),
                           ),
                         ),
@@ -381,9 +381,9 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                     constraints: const BoxConstraints(minHeight: 48, maxHeight: 110),
                     decoration: BoxDecoration(
-                      color: HermesTheme.surfaceGlass,
+                      color: context.hermes.surfaceGlass,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: HermesTheme.borderSubtle, width: 0.9),
+                      border: Border.all(color: context.hermes.borderSubtle, width: 0.9),
                     ),
                     child: SingleChildScrollView(
                       child: Text(
@@ -394,10 +394,10 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                           height: 1.45,
                           fontWeight: FontWeight.w500,
                           color: _state == LiveVoiceState.listening
-                              ? HermesTheme.accent
+                              ? context.hermes.accent
                               : (_state == LiveVoiceState.speaking
-                                  ? HermesTheme.textMuted
-                                  : HermesTheme.textMain),
+                                  ? context.hermes.textMuted
+                                  : context.hermes.textMain),
                         ),
                       ),
                     ),
@@ -411,10 +411,10 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                       // 打断 / 暂停按钮
                       IconButton.filledTonal(
                         style: IconButton.styleFrom(
-                          backgroundColor: HermesTheme.surfaceLight,
+                          backgroundColor: context.hermes.surfaceLight,
                           minimumSize: const Size(48, 48),
                         ),
-                        icon: const Icon(Icons.stop_rounded, size: 22, color: HermesTheme.warning),
+                        icon: Icon(Icons.stop_rounded, size: 22, color: context.hermes.warning),
                         tooltip: '打断发言',
                         onPressed: _interrupt,
                       ),
@@ -423,7 +423,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                       IconButton.filled(
                         style: IconButton.styleFrom(
                           backgroundColor: orbColor,
-                          foregroundColor: HermesTheme.onPrimary,
+                          foregroundColor: context.hermes.onPrimary,
                           minimumSize: const Size(64, 64),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
                         ),
@@ -444,10 +444,10 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                       // 对话历史速览按钮
                       IconButton.filledTonal(
                         style: IconButton.styleFrom(
-                          backgroundColor: HermesTheme.surfaceLight,
+                          backgroundColor: context.hermes.surfaceLight,
                           minimumSize: const Size(48, 48),
                         ),
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 22, color: HermesTheme.textMain),
+                        icon: Icon(Icons.chat_bubble_outline_rounded, size: 22, color: context.hermes.textMain),
                         tooltip: '速览语音转写历史',
                         onPressed: _showTranscriptSheet,
                       ),
@@ -465,7 +465,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
   void _showTranscriptSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: HermesTheme.surfaceElevated,
+      backgroundColor: context.hermes.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -482,18 +482,18 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: HermesTheme.borderSubtle,
+                    color: context.hermes.borderSubtle,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-              const Text('本次 Live 语音转写记录', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+              Text('本次 Live 语音转写记录', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
               const SizedBox(height: 12),
               if (_transcriptHistory.isEmpty)
-                const Center(
+                Center(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Text('暂无语音转写记录', style: TextStyle(color: HermesTheme.textDim, fontSize: 13)),
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text('暂无语音转写记录', style: TextStyle(color: context.hermes.textDim, fontSize: 13)),
                   ),
                 )
               else
@@ -508,9 +508,9 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                       return Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isUser ? HermesTheme.surfaceLight : HermesTheme.surface,
+                          color: isUser ? context.hermes.surfaceLight : context.hermes.surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: HermesTheme.borderSubtle),
+                          border: Border.all(color: context.hermes.borderSubtle),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,11 +520,11 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen> with TickerProviderSt
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: isUser ? HermesTheme.accent : HermesTheme.primaryLight,
+                                color: isUser ? context.hermes.accent : context.hermes.primaryLight,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(item['text']!, style: const TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                            Text(item['text']!, style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                           ],
                         ),
                       );

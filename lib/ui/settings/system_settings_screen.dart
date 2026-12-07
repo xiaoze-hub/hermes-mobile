@@ -113,7 +113,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
               content: const Text('已开启通知开关，若系统未弹出授权窗口，请在系统设置中允许 Hermes 通知'),
               action: SnackBarAction(
                 label: '去设置',
-                textColor: HermesTheme.accent,
+                textColor: context.hermes.accent,
                 onPressed: () {
                   const MethodChannel('com.hermes.mobile/files')
                       .invokeMethod('openNotificationSettings');
@@ -139,7 +139,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: HermesTheme.surfaceElevated,
+      backgroundColor: context.hermes.surfaceElevated,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => SafeArea(
@@ -155,49 +155,49 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                       width: 36,
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(color: HermesTheme.borderSubtle, borderRadius: BorderRadius.circular(2)),
+                      decoration: BoxDecoration(color: context.hermes.borderSubtle, borderRadius: BorderRadius.circular(2)),
                     ),
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Routines 跨平台 Webhook', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+                      Text('Routines 跨平台 Webhook', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
                       Switch(
                         value: enabled,
-                        activeColor: HermesTheme.accent,
+                        activeColor: context.hermes.accent,
                         onChanged: (val) => setModalState(() => enabled = val),
                       ),
                     ],
                   ),
-                  const Text('定时任务完成时，自动向外部团队协作平台广播执行简报。', style: TextStyle(fontSize: 11.5, color: HermesTheme.textDim)),
+                  Text('定时任务完成时，自动向外部团队协作平台广播执行简报。', style: TextStyle(fontSize: 11.5, color: context.hermes.textDim)),
                   const SizedBox(height: 14),
                   TextField(
                     controller: tgToken,
-                    style: const TextStyle(fontSize: 12.5, color: HermesTheme.textMain),
+                    style: TextStyle(fontSize: 12.5, color: context.hermes.textMain),
                     decoration: const InputDecoration(labelText: 'Telegram Bot Token', hintText: 'bot123456:ABC-DEF...'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: tgChatId,
-                    style: const TextStyle(fontSize: 12.5, color: HermesTheme.textMain),
+                    style: TextStyle(fontSize: 12.5, color: context.hermes.textMain),
                     decoration: const InputDecoration(labelText: 'Telegram Chat ID', hintText: '-100xxxxxxxxx 或用户 ID'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: discord,
-                    style: const TextStyle(fontSize: 12.5, color: HermesTheme.textMain),
+                    style: TextStyle(fontSize: 12.5, color: context.hermes.textMain),
                     decoration: const InputDecoration(labelText: 'Discord Webhook URL', hintText: 'https://discord.com/api/webhooks/...'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: slack,
-                    style: const TextStyle(fontSize: 12.5, color: HermesTheme.textMain),
+                    style: TextStyle(fontSize: 12.5, color: context.hermes.textMain),
                     decoration: const InputDecoration(labelText: 'Slack Webhook URL', hintText: 'https://hooks.slack.com/services/...'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: custom,
-                    style: const TextStyle(fontSize: 12.5, color: HermesTheme.textMain),
+                    style: TextStyle(fontSize: 12.5, color: context.hermes.textMain),
                     decoration: const InputDecoration(labelText: '通用自定义 Webhook URL', hintText: 'https://your-server.com/api/webhook'),
                   ),
                   const SizedBox(height: 16),
@@ -231,7 +231,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                             Navigator.pop(ctx);
                             if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Webhook 配置已保存')));
                           },
-                          style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+                          style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
                           child: const Text('保存配置'),
                         ),
                       ),
@@ -289,14 +289,14 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     final action = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            const Icon(Icons.security_rounded, color: HermesTheme.accent, size: 20),
+            Icon(Icons.security_rounded, color: context.hermes.accent, size: 20),
             const SizedBox(width: 8),
             Text(hasPin ? '管理安全 PIN 锁' : '设置安全 PIN 锁',
-                style: const TextStyle(fontSize: 16, color: HermesTheme.textMain)),
+                style: TextStyle(fontSize: 16, color: context.hermes.textMain)),
           ],
         ),
         content: Column(
@@ -305,7 +305,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
           children: [
             Text(
               hasPin ? '当前已设置启动与凭证保护 PIN 码。您可以修改或清除：' : '设置 4-6 位数字 PIN 码以保护网关令牌与敏感配置：',
-              style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted),
+              style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -313,16 +313,16 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
               keyboardType: TextInputType.number,
               obscureText: true,
               maxLength: 6,
-              style: const TextStyle(
-                  letterSpacing: 6, fontSize: 18, color: HermesTheme.textMain, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  letterSpacing: 6, fontSize: 18, color: context.hermes.textMain, fontWeight: FontWeight.bold),
               decoration: InputDecoration(
                 hintText: hasPin ? '输入新 PIN 码' : '设置 PIN 码',
                 hintStyle: const TextStyle(letterSpacing: 1, fontSize: 13),
                 filled: true,
-                fillColor: HermesTheme.surfaceLight,
+                fillColor: context.hermes.surfaceLight,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: HermesTheme.borderSubtle),
+                  borderSide: BorderSide(color: context.hermes.borderSubtle),
                 ),
               ),
             ),
@@ -332,14 +332,14 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
           if (hasPin)
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'clear'),
-              child: const Text('清除 PIN', style: TextStyle(color: HermesTheme.danger)),
+              child: Text('清除 PIN', style: TextStyle(color: context.hermes.danger)),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, null),
-            child: const Text('取消', style: TextStyle(color: HermesTheme.textDim)),
+            child: Text('取消', style: TextStyle(color: context.hermes.textDim)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: ElevatedButton.styleFrom(backgroundColor: context.hermes.primary),
             onPressed: () => Navigator.pop(ctx, pinCtrl.text.trim()),
             child: const Text('确定保存'),
           ),
@@ -372,20 +372,20 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('清理本地缓存', style: TextStyle(fontSize: 16, color: HermesTheme.textMain)),
-        content: const Text(
+        title: Text('清理本地缓存', style: TextStyle(fontSize: 16, color: context.hermes.textMain)),
+        content: Text(
           '将清理临时下载目录中的 APK 安装包文件、会话草稿与图片预览缓存。不会影响远端特工与聊天记录。',
-          style: TextStyle(fontSize: 13, color: HermesTheme.textMuted),
+          style: TextStyle(fontSize: 13, color: context.hermes.textMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消', style: TextStyle(color: HermesTheme.textDim)),
+            child: Text('取消', style: TextStyle(color: context.hermes.textDim)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: ElevatedButton.styleFrom(backgroundColor: context.hermes.primary),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('立即清理'),
           ),
@@ -423,36 +423,48 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       appBar: AppBar(
         title: const Text('系统设置与控制中枢', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        backgroundColor: HermesTheme.surfaceGlass,
+        backgroundColor: context.hermes.surfaceGlass,
         elevation: 0,
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 14, top: 12, bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: HermesTheme.accent.withOpacity(0.15),
+              color: context.hermes.accent.withOpacity(0.15),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: HermesTheme.accent.withOpacity(0.4)),
+              border: Border.all(color: context.hermes.accent.withOpacity(0.4)),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.bolt_rounded, size: 14, color: HermesTheme.accent),
-                SizedBox(width: 4),
-                Text('系统就绪', style: TextStyle(fontSize: 11, color: HermesTheme.accent, fontWeight: FontWeight.bold)),
+                Icon(Icons.bolt_rounded, size: 14, color: context.hermes.accent),
+                const SizedBox(width: 4),
+                Text('系统就绪', style: TextStyle(fontSize: 11, color: context.hermes.accent, fontWeight: FontWeight.bold)),
               ],
             ),
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: HermesTheme.primary))
+          ? Center(child: CircularProgressIndicator(color: context.hermes.primary))
           : ListView(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
               children: [
+                if (HermesAppearance.maybeOf(context) case final HermesAppearance appearance) ...[
+                  _buildCard([
+                    ListTile(
+                      leading: const Icon(Icons.palette_outlined),
+                      title: const Text('外观'),
+                      subtitle: Text(_appearanceLabel(appearance.mode)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _chooseAppearance(appearance),
+                    ),
+                  ]),
+                  const SizedBox(height: 16),
+                ],
                 // 1. 网络与网关集群中枢
                 _buildSectionHeader(Icons.hub_rounded, '网络与网关中枢', '管理远程 Linux 特工网关与多节点集群'),
                 _buildActiveGatewayCard(),
@@ -477,7 +489,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                       );
                     },
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildNavTile(
                     icon: Icons.query_stats_rounded,
                     title: 'Token 用量与开销大盘',
@@ -492,7 +504,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                       );
                     },
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildNavTile(
                     icon: Icons.terminal_rounded,
                     title: 'Agent 特工工作台',
@@ -510,7 +522,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                       );
                     },
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildNavTile(
                     icon: Icons.webhook_rounded,
                     title: 'Routines 跨平台 Webhook 推送',
@@ -518,7 +530,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     badge: '外部协同',
                     onTap: _showWebhookSettingsDialog,
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildSwitchTile(
                     icon: Icons.shield_rounded,
                     title: '高危命令安全审批',
@@ -539,7 +551,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     value: _tabStripEnabled,
                     onChanged: _toggleTabStrip,
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildSwitchTile(
                     icon: Icons.vibration_rounded,
                     title: '触觉震动反馈',
@@ -547,7 +559,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     value: _hapticEnabled,
                     onChanged: _toggleHaptic,
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildSwitchTile(
                     icon: Icons.notifications_active_rounded,
                     title: '系统级审批与完成通知',
@@ -555,7 +567,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     value: _notificationsEnabled,
                     onChanged: _toggleNotifications,
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildNavTile(
                     icon: Icons.send_to_mobile_rounded,
                     title: '测试系统通知与触觉震动',
@@ -573,10 +585,10 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     title: '安全 PIN 码凭证防护',
                     subtitle: _hasSecurityPin ? '已开启 PIN 码防护（点击可修改或关闭）' : '未开启，建议为网关敏感令牌配置 PIN 保护',
                     badge: _hasSecurityPin ? '已保护' : '未设置',
-                    badgeColor: _hasSecurityPin ? HermesTheme.accent : HermesTheme.warning,
+                    badgeColor: _hasSecurityPin ? context.hermes.accent : context.hermes.warning,
                     onTap: _manageSecurityPin,
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildNavTile(
                     icon: Icons.cleaning_services_rounded,
                     title: '清理本地临时缓存与安装包',
@@ -594,7 +606,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     title: 'App 固件与在线更新',
                     subtitle: '当前已就绪版本: $_currentVersion',
                     badge: '检查新版',
-                    badgeColor: HermesTheme.primaryLight,
+                    badgeColor: context.hermes.primaryLight,
                     onTap: () {
                       Navigator.push(
                         context,
@@ -602,7 +614,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                       );
                     },
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildNavTile(
                     icon: Icons.code_rounded,
                     title: 'GitHub 开源工程仓库',
@@ -616,7 +628,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                       );
                     },
                   ),
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
                   _buildNavTile(
                     icon: Icons.terminal_outlined,
                     title: '关于 Hermes Mobile 桌面特工',
@@ -641,6 +653,40 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   }
 
   // --- UI 构建组件 ---
+  String _appearanceLabel(ThemeMode mode) => switch (mode) {
+        ThemeMode.dark => '暖石深色',
+        ThemeMode.light => '暖白浅色',
+        ThemeMode.system => '跟随系统',
+      };
+
+  Future<void> _chooseAppearance(HermesAppearance appearance) async {
+    final selected = await showDialog<ThemeMode>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('外观'),
+        children: [
+          for (final mode in [ThemeMode.dark, ThemeMode.light, ThemeMode.system])
+            RadioListTile<ThemeMode>(
+              title: Text(_appearanceLabel(mode)),
+              value: mode,
+              groupValue: appearance.mode,
+              onChanged: (value) => Navigator.pop(dialogContext, value),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null || selected == appearance.mode) return;
+    try {
+      await appearance.onChanged(selected);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法保存外观设置，请重试')),
+        );
+      }
+    }
+  }
+
   Widget _buildSectionHeader(IconData icon, String title, String subtitle) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -649,21 +695,21 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: HermesTheme.primaryLight),
+              Icon(icon, size: 16, color: context.hermes.primaryLight),
               const SizedBox(width: 8),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: HermesTheme.textMain,
+                  color: context.hermes.textMain,
                   letterSpacing: 0.5,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(fontSize: 10.5, color: HermesTheme.textDim)),
+          Text(subtitle, style: TextStyle(fontSize: 10.5, color: context.hermes.textDim)),
         ],
       ),
     );
@@ -672,9 +718,9 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   Widget _buildCard(List<Widget> children) {
     return Container(
       decoration: BoxDecoration(
-        color: HermesTheme.surface,
+        color: context.hermes.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: HermesTheme.border),
+        border: Border.all(color: context.hermes.border),
       ),
       child: Column(children: children),
     );
@@ -686,16 +732,16 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: [
-            HermesTheme.surfaceLight,
-            HermesTheme.surface,
+            context.hermes.surfaceLight,
+            context.hermes.surface,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: HermesTheme.primary.withOpacity(0.4)),
+        border: Border.all(color: context.hermes.primary.withOpacity(0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -706,10 +752,10 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  gradient: HermesTheme.userBubbleGradient,
+                  gradient: context.hermes.userBubbleGradient,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.dns_rounded, color: Colors.white, size: 18),
+                child: Icon(Icons.dns_rounded, color: context.hermes.textMain, size: 18),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -718,13 +764,13 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                   children: [
                     Text(
                       _activeProfileName,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.hermes.textMain),
                     ),
                     Text(
                       url,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: HermesTheme.textMuted),
+                      style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: context.hermes.textMuted),
                     ),
                   ],
                 ),
@@ -732,17 +778,17 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: HermesTheme.accent.withOpacity(0.15),
+                  color: context.hermes.accent.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: HermesTheme.accent.withOpacity(0.3)),
+                  border: Border.all(color: context.hermes.accent.withOpacity(0.3)),
                 ),
                 child: Text('集群: $_clusterNodeCount 个节点',
-                    style: const TextStyle(fontSize: 10, color: HermesTheme.accent)),
+                    style: TextStyle(fontSize: 10, color: context.hermes.accent)),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          const Divider(color: HermesTheme.borderSubtle, height: 1),
+          Divider(color: context.hermes.borderSubtle, height: 1),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -760,10 +806,10 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     ),
                   );
                 },
-                icon: const Icon(Icons.hub_rounded, size: 15, color: HermesTheme.accent),
-                label: const Text('秒级切换节点', style: TextStyle(fontSize: 12, color: HermesTheme.accent)),
+                icon: Icon(Icons.hub_rounded, size: 15, color: context.hermes.accent),
+                label: Text('秒级切换节点', style: TextStyle(fontSize: 12, color: context.hermes.accent)),
               ),
-              Container(width: 1, height: 16, color: HermesTheme.borderSubtle),
+              Container(width: 1, height: 16, color: context.hermes.borderSubtle),
               TextButton.icon(
                 onPressed: () {
                   showDialog(
@@ -777,10 +823,10 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     ),
                   );
                 },
-                icon: const Icon(Icons.edit_note_rounded, size: 16, color: HermesTheme.primaryLight),
-                label: const Text('参数配置', style: TextStyle(fontSize: 12, color: HermesTheme.primaryLight)),
+                icon: Icon(Icons.edit_note_rounded, size: 16, color: context.hermes.primaryLight),
+                label: Text('参数配置', style: TextStyle(fontSize: 12, color: context.hermes.primaryLight)),
               ),
-              Container(width: 1, height: 16, color: HermesTheme.borderSubtle),
+              Container(width: 1, height: 16, color: context.hermes.borderSubtle),
               TextButton.icon(
                 onPressed: () {
                   Navigator.push(
@@ -790,8 +836,8 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     ),
                   ).then((_) => _loadSettings());
                 },
-                icon: const Icon(Icons.manage_accounts_rounded, size: 16, color: HermesTheme.textMuted),
-                label: const Text('节点管理', style: TextStyle(fontSize: 12, color: HermesTheme.textMuted)),
+                icon: Icon(Icons.manage_accounts_rounded, size: 16, color: context.hermes.textMuted),
+                label: Text('节点管理', style: TextStyle(fontSize: 12, color: context.hermes.textMuted)),
               ),
             ],
           ),
@@ -811,9 +857,9 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      leading: Icon(icon, size: 20, color: HermesTheme.primaryLight),
-      title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+      leading: Icon(icon, size: 20, color: context.hermes.primaryLight),
+      title: Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
+      subtitle: Text(subtitle, style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -822,13 +868,13 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
               margin: const EdgeInsets.only(right: 6),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: (badgeColor ?? HermesTheme.primary).withOpacity(0.15),
+                color: (badgeColor ?? context.hermes.primary).withOpacity(0.15),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: (badgeColor ?? HermesTheme.primary).withOpacity(0.4)),
+                border: Border.all(color: (badgeColor ?? context.hermes.primary).withOpacity(0.4)),
               ),
-              child: Text(badge, style: TextStyle(fontSize: 10, color: badgeColor ?? HermesTheme.primaryLight)),
+              child: Text(badge, style: TextStyle(fontSize: 10, color: badgeColor ?? context.hermes.primaryLight)),
             ),
-          const Icon(Icons.chevron_right_rounded, size: 18, color: HermesTheme.textDim),
+          Icon(Icons.chevron_right_rounded, size: 18, color: context.hermes.textDim),
         ],
       ),
       onTap: onTap,
@@ -845,11 +891,11 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     return SwitchListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      secondary: Icon(icon, size: 20, color: HermesTheme.primaryLight),
-      title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+      secondary: Icon(icon, size: 20, color: context.hermes.primaryLight),
+      title: Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
+      subtitle: Text(subtitle, style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
       value: value,
-      activeColor: HermesTheme.accent,
+      activeColor: context.hermes.accent,
       onChanged: onChanged,
     );
   }

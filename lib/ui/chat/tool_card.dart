@@ -18,7 +18,7 @@ class ToolActivitySummary extends StatelessWidget {
     return ExpansionTile(
       leading: Icon(
         failures == 0 ? Icons.terminal_rounded : Icons.error_outline_rounded,
-        color: failures == 0 ? HermesTheme.textMuted : HermesTheme.danger,
+        color: failures == 0 ? context.hermes.textMuted : context.hermes.danger,
         size: 20,
       ),
       title: Text(failures == 0
@@ -95,21 +95,21 @@ class _ToolCardState extends State<ToolCard> {
   (IconData, Color) _getCategoryMeta(ToolCategory category) {
     switch (category) {
       case ToolCategory.subagent:
-        return (Icons.smart_toy_rounded, HermesTheme.textMuted);
+        return (Icons.smart_toy_rounded, context.hermes.textMuted);
       case ToolCategory.cron:
-        return (Icons.schedule_rounded, HermesTheme.warning);
+        return (Icons.schedule_rounded, context.hermes.warning);
       case ToolCategory.daemon:
-        return (Icons.memory_rounded, HermesTheme.textMuted);
+        return (Icons.memory_rounded, context.hermes.textMuted);
       case ToolCategory.bash:
-        return (Icons.terminal_rounded, HermesTheme.accent);
+        return (Icons.terminal_rounded, context.hermes.accent);
       case ToolCategory.python:
-        return (Icons.code_rounded, HermesTheme.primaryLight);
+        return (Icons.code_rounded, context.hermes.primaryLight);
       case ToolCategory.web:
-        return (Icons.travel_explore_rounded, HermesTheme.textMuted);
+        return (Icons.travel_explore_rounded, context.hermes.textMuted);
       case ToolCategory.io:
-        return (Icons.folder_open_rounded, HermesTheme.accent);
+        return (Icons.folder_open_rounded, context.hermes.accent);
       case ToolCategory.system:
-        return (Icons.settings_suggest_rounded, HermesTheme.textMuted);
+        return (Icons.settings_suggest_rounded, context.hermes.textMuted);
     }
   }
 
@@ -118,7 +118,7 @@ class _ToolCardState extends State<ToolCard> {
     final tool = widget.toolCall;
     final isRunning = tool.isRunning;
     final (icon, accentColor) = _getCategoryMeta(tool.category);
-    final completedColor = tool.hasFailed ? HermesTheme.danger : HermesTheme.accent;
+    final completedColor = tool.hasFailed ? context.hermes.danger : context.hermes.accent;
     final categoryName = tool.humanCategoryName;
     final summary = tool.humanActionSummary;
     final hasResult = tool.result != null && tool.result!.trim().isNotEmpty;
@@ -126,12 +126,12 @@ class _ToolCardState extends State<ToolCard> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: HermesTheme.surface,
+        color: context.hermes.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isRunning
               ? accentColor.withOpacity(0.45)
-              : HermesTheme.borderSubtle,
+              : context.hermes.borderSubtle,
           width: 1,
         ),
         boxShadow: isRunning
@@ -184,19 +184,19 @@ class _ToolCardState extends State<ToolCard> {
                           summary,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: HermesTheme.textMain,
+                            color: context.hermes.textMain,
                             letterSpacing: 0.1,
                           ),
                         ),
                         const SizedBox(height: 1.5),
                         Text(
                           categoryName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
-                            color: HermesTheme.textDim,
+                            color: context.hermes.textDim,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -270,10 +270,10 @@ class _ToolCardState extends State<ToolCard> {
                   AnimatedRotation(
                     turns: _expanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 200),
-                    child: const Icon(
+                    child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 18,
-                      color: HermesTheme.textMuted,
+                      color: context.hermes.textMuted,
                     ),
                   ),
                 ],
@@ -290,10 +290,10 @@ class _ToolCardState extends State<ToolCard> {
                 ? const SizedBox(width: double.infinity, height: 0)
                 : Container(
                     width: double.infinity,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       border: Border(
                         top: BorderSide(
-                          color: HermesTheme.borderSubtle,
+                          color: context.hermes.borderSubtle,
                           width: 0.8,
                         ),
                       ),
@@ -307,17 +307,17 @@ class _ToolCardState extends State<ToolCard> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 '执行指令与参数',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: HermesTheme.textMuted,
+                                  color: context.hermes.textMuted,
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.copy_rounded,
-                                    size: 13, color: HermesTheme.textDim),
+                                icon: Icon(Icons.copy_rounded,
+                                    size: 13, color: context.hermes.textDim),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
                                 tooltip: '复制指令',
@@ -332,17 +332,17 @@ class _ToolCardState extends State<ToolCard> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 8),
                             decoration: BoxDecoration(
-                              color: HermesTheme.background,
+                              color: context.hermes.background,
                               borderRadius: BorderRadius.circular(9),
                               border:
-                                  Border.all(color: HermesTheme.borderSubtle),
+                                  Border.all(color: context.hermes.borderSubtle),
                             ),
                             child: SelectableText(
                               tool.humanActionSummary,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'monospace',
                                 fontSize: 11.5,
-                                color: HermesTheme.textMain,
+                                color: context.hermes.textMain,
                                 height: 1.4,
                               ),
                             ),
@@ -357,15 +357,15 @@ class _ToolCardState extends State<ToolCard> {
                             children: [
                               Text(
                                 tool.isDiff ? '代码变更对比 (Diff)' : '执行日志与输出',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: HermesTheme.textMuted,
+                                  color: context.hermes.textMuted,
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.copy_rounded,
-                                    size: 13, color: HermesTheme.textDim),
+                                icon: Icon(Icons.copy_rounded,
+                                    size: 13, color: context.hermes.textDim),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
                                 tooltip: '复制输出结果',
@@ -397,15 +397,15 @@ class _ToolCardState extends State<ToolCard> {
                                       ? Icons.arrow_drop_down_rounded
                                       : Icons.arrow_right_rounded,
                                   size: 16,
-                                  color: HermesTheme.textDim,
+                                  color: context.hermes.textDim,
                                 ),
                                 Text(
                                   _showRawJson
                                       ? '收起底层参数 (JSON)'
                                       : '查看底层参数 (JSON)',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10.5,
-                                    color: HermesTheme.textDim,
+                                    color: context.hermes.textDim,
                                   ),
                                 ),
                               ],
@@ -419,18 +419,18 @@ class _ToolCardState extends State<ToolCard> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: HermesTheme.background,
+                              color: context.hermes.background,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                  color: HermesTheme.borderSubtle
+                                  color: context.hermes.borderSubtle
                                       .withOpacity(0.5)),
                             ),
                             child: SelectableText(
                               _prettifyJson(tool.arguments),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'monospace',
                                 fontSize: 10,
-                                color: HermesTheme.textMuted,
+                                color: context.hermes.textMuted,
                                 height: 1.35,
                               ),
                             ),

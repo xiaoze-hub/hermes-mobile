@@ -273,10 +273,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
     final available = release?['_updateAvailable'] == true;
 
     return Scaffold(
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       appBar: AppBar(
         title: const Text('App 固件与在线更新'),
-        backgroundColor: HermesTheme.surfaceGlass,
+        backgroundColor: context.hermes.surfaceGlass,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -285,9 +285,9 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: HermesTheme.surface,
+              color: context.hermes.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: HermesTheme.border),
+              border: Border.all(color: context.hermes.border),
               boxShadow: const [
                 BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 4)),
               ],
@@ -302,24 +302,24 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        gradient: HermesTheme.userBubbleGradient,
+                        gradient: context.hermes.userBubbleGradient,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.install_mobile_rounded, color: Colors.white, size: 24),
+                      child: Icon(Icons.install_mobile_rounded, color: context.hermes.textMain, size: 24),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Hermes Mobile',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.hermes.textMain),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '当前本地版本: $_currentVersion',
-                            style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted),
+                            style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
                           ),
                         ],
                       ),
@@ -328,12 +328,12 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                       tooltip: '重新检查更新',
                       onPressed: _checking || _downloading ? null : _checkForUpdate,
                       icon: _checking
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: HermesTheme.primary),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: context.hermes.primary),
                             )
-                          : const Icon(Icons.refresh_rounded, size: 20, color: HermesTheme.textMain),
+                          : Icon(Icons.refresh_rounded, size: 20, color: context.hermes.textMain),
                     ),
                   ],
                 ),
@@ -344,24 +344,24 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: HermesTheme.danger.withOpacity(0.1),
+                      color: context.hermes.danger.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: HermesTheme.danger.withOpacity(0.3)),
+                      border: Border.all(color: context.hermes.danger.withOpacity(0.3)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           _error!,
-                          style: const TextStyle(color: HermesTheme.danger, fontSize: 12, height: 1.4),
+                          style: TextStyle(color: context.hermes.danger, fontSize: 12, height: 1.4),
                         ),
                         if (release != null) ...[
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              foregroundColor: HermesTheme.accent,
-                              side: const BorderSide(color: HermesTheme.accent, width: 0.8),
+                              foregroundColor: context.hermes.accent,
+                              side: BorderSide(color: context.hermes.accent, width: 0.8),
                             ),
                             onPressed: () {
                               final rawUrl = release['_apkUrl']?.toString() ?? '';
@@ -390,10 +390,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: available ? HermesTheme.warning.withOpacity(0.15) : HermesTheme.accent.withOpacity(0.15),
+                          color: available ? context.hermes.warning.withOpacity(0.15) : context.hermes.accent.withOpacity(0.15),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: available ? HermesTheme.warning.withOpacity(0.4) : HermesTheme.accent.withOpacity(0.4),
+                            color: available ? context.hermes.warning.withOpacity(0.4) : context.hermes.accent.withOpacity(0.4),
                           ),
                         ),
                         child: Text(
@@ -401,34 +401,34 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: available ? HermesTheme.warning : HermesTheme.accent,
+                            color: available ? context.hermes.warning : context.hermes.accent,
                           ),
                         ),
                       ),
                       const Spacer(),
                       Text(
                         '节点: $_activeSourceLabel',
-                        style: const TextStyle(fontSize: 10, color: HermesTheme.textDim),
+                        style: TextStyle(fontSize: 10, color: context.hermes.textDim),
                       ),
                     ],
                   ),
 
                   if (_installPermissionRequired) ...[
                     const SizedBox(height: 8),
-                    const Text('完成系统授权后，返回此页重新点击安装更新。', style: TextStyle(color: HermesTheme.textDim, fontSize: 11)),
+                    Text('完成系统授权后，返回此页重新点击安装更新。', style: TextStyle(color: context.hermes.textDim, fontSize: 11)),
                   ],
 
                   if (_downloading) ...[
                     const SizedBox(height: 14),
                     LinearProgressIndicator(
                       value: _progress,
-                      color: HermesTheme.accent,
-                      backgroundColor: HermesTheme.surfaceLight,
+                      color: context.hermes.accent,
+                      backgroundColor: context.hermes.surfaceLight,
                     ),
                     const SizedBox(height: 6),
                     Text(
                       _progress == null ? '正在高速同步 APK...' : '正在下载 ${(100 * _progress!).round()}%',
-                      style: const TextStyle(fontSize: 11, color: HermesTheme.textMuted, fontFamily: 'monospace'),
+                      style: TextStyle(fontSize: 11, color: context.hermes.textMuted, fontFamily: 'monospace'),
                     ),
                   ],
 
@@ -440,7 +440,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                         icon: const Icon(Icons.install_mobile_rounded, size: 16),
                         label: const Text('安装更新', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                         style: FilledButton.styleFrom(
-                          backgroundColor: HermesTheme.accent,
+                          backgroundColor: context.hermes.accent,
                           minimumSize: const Size.fromHeight(40),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -451,7 +451,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                         icon: const Icon(Icons.download_rounded, size: 16),
                         label: const Text('高速下载新版更新包', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                         style: FilledButton.styleFrom(
-                          backgroundColor: HermesTheme.primary,
+                          backgroundColor: context.hermes.primary,
                           minimumSize: const Size.fromHeight(40),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -463,8 +463,8 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                         label: const Text('重新下载此版本安装包 (覆盖修复)', style: TextStyle(fontSize: 12)),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(38),
-                          foregroundColor: HermesTheme.textMuted,
-                          side: const BorderSide(color: HermesTheme.borderSubtle),
+                          foregroundColor: context.hermes.textMuted,
+                          side: BorderSide(color: context.hermes.borderSubtle),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
@@ -476,27 +476,27 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
 
           if (release != null && (release['notes']?.toString().trim().isNotEmpty ?? false)) ...[
             const SizedBox(height: 16),
-            const Text('版本升级说明', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+            Text('版本升级说明', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: HermesTheme.surfaceElevated,
+                color: context.hermes.surfaceElevated,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: HermesTheme.borderSubtle),
+                border: Border.all(color: context.hermes.borderSubtle),
               ),
               child: SelectableText(
                 release['notes'].toString(),
-                style: const TextStyle(fontSize: 13, height: 1.5, color: HermesTheme.textMuted),
+                style: TextStyle(fontSize: 13, height: 1.5, color: context.hermes.textMuted),
               ),
             ),
           ],
 
           const SizedBox(height: 20),
-          const Text(
+          Text(
             '说明：应用会校验更新清单和 APK 的 SHA-256。若系统提示“未知应用来源”，请按系统提示授权安装。',
-            style: TextStyle(color: HermesTheme.textDim, fontSize: 11.5, height: 1.45),
+            style: TextStyle(color: context.hermes.textDim, fontSize: 11.5, height: 1.45),
           ),
         ],
       ),

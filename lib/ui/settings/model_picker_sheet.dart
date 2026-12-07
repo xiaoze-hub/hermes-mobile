@@ -130,8 +130,8 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.auto_awesome_rounded,
-                    color: HermesTheme.accent),
+                leading: Icon(Icons.auto_awesome_rounded,
+                    color: context.hermes.accent),
                 title: const Text('切换执行模型'),
                 subtitle: Text(
                     '${models.fold<int>(0, (total, entry) => total + entry.value.length)} 个模型'),
@@ -164,7 +164,7 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(_error!,
-                      style: const TextStyle(color: HermesTheme.textDim)),
+                      style: TextStyle(color: context.hermes.textDim)),
                 ),
               Expanded(
                 child: models.isEmpty
@@ -175,7 +175,7 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
                               : query.isNotEmpty
                                   ? '无匹配模型'
                                   : '网关暂未返回可用模型',
-                          style: const TextStyle(color: HermesTheme.textDim),
+                          style: TextStyle(color: context.hermes.textDim),
                         ),
                       )
                     : ListView.builder(

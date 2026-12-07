@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_mobile/core/storage.dart';
 import 'package:hermes_mobile/core/theme.dart';
+import 'package:hermes_mobile/main.dart';
 import 'package:hermes_mobile/models/session.dart';
 import 'package:hermes_mobile/services/hermes_gateway_service.dart';
 import 'package:hermes_mobile/ui/chat/chat_screen.dart';
@@ -153,6 +155,86 @@ void main() {
     await tester.pumpAndSettle();
     return gateway;
   }
+
+  testWidgets('appearance follows the system and preserves the open draft',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 840);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final platform = tester.binding.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final gateway = _ChatGateway(2);
+    addTearDown(gateway.dispose);
+    final storage = HermesStorage();
+    const filesChannel = MethodChannel('com.hermes.mobile/files');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(filesChannel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(filesChannel, null));
+
+    await tester.pumpWidget(HermesMobileApp(gatewayService: gateway));
+    await tester.pumpAndSettle();
+    final chat = find.byType(ChatScreen);
+    final draft = find.byType(TextField);
+    expect(await storage.loadThemeMode(), ThemeMode.dark);
+    expect(Theme.of(tester.element(chat)).brightness, Brightness.dark);
+    await tester.enterText(draft, '保留这条草稿');
+    await tester.pumpAndSettle();
+
+    final menu = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.more_horiz_rounded));
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('系统设置与控制中枢'));
+    await tester.pumpAndSettle();
+
+    Future<void> chooseAppearance(String label) async {
+      await tester.tap(find.text('外观'));
+      await tester.pumpAndSettle();
+      final option = find.descendant(
+          of: find.byType(SimpleDialog), matching: find.text(label));
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+
+    await chooseAppearance('暖白浅色');
+    expect(await storage.loadThemeMode(), ThemeMode.light);
+    final setting = find.widgetWithText(ListTile, '外观');
+    expect(tester.element(setting).hermes.background,
+        HermesTheme.warmWhite.background);
+
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(setting)).brightness, Brightness.light);
+    await chooseAppearance('跟随系统');
+    expect(await storage.loadThemeMode(), ThemeMode.system);
+    expect(Theme.of(tester.element(setting)).brightness, Brightness.dark);
+
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(setting)).brightness, Brightness.light);
+    expect(await storage.loadThemeMode(), ThemeMode.system);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.element(chat).hermes.background,
+        HermesTheme.warmWhite.background);
+    expect(tester.widget<TextField>(draft).controller!.text, '保留这条草稿');
+
+    final code = find.widgetWithText(SelectableText, 'echo hello');
+    await tester.tap(find.byTooltip('代码操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全屏预览'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SelectableText>(code).style?.color,
+        HermesTheme.warmWhite.textMain);
+
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(tester.widget<SelectableText>(code).style?.color,
+        HermesTheme.warmStone.textMain);
+  });
 
   testWidgets(
       'keyboard and a growing draft leave the message list above the composer',

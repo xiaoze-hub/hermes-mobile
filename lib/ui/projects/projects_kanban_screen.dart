@@ -62,23 +62,23 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
     final created = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('新建特工项目', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        title: Text('新建特工项目', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: titleController,
               autofocus: true,
-              style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+              style: TextStyle(fontSize: 13, color: context.hermes.textMain),
               decoration: const InputDecoration(labelText: '项目名称', hintText: '如: 生产运维巡检 / API 重构'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: descController,
               maxLines: 2,
-              style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+              style: TextStyle(fontSize: 13, color: context.hermes.textMain),
               decoration: const InputDecoration(labelText: '项目描述 (选填)', hintText: '简要说明项目目标与特工指派范围'),
             ),
           ],
@@ -87,7 +87,7 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
             child: const Text('创建'),
           ),
         ],
@@ -117,9 +117,9 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
     final created = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('添加看板任务 (${initialStatus.label})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        title: Text('添加看板任务 (${initialStatus.label})', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -127,20 +127,20 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
               TextField(
                 controller: titleController,
                 autofocus: true,
-                style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                 decoration: const InputDecoration(labelText: '任务名称', hintText: '如: 监控 Docker 磁盘占用'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: descController,
                 maxLines: 2,
-                style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                 decoration: const InputDecoration(labelText: '详细描述 / 指令提示', hintText: '具体派发要求或巡检参数'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: roleController,
-                style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                 decoration: const InputDecoration(labelText: '协同角色', hintText: '如: DevOps / Security / Coder'),
               ),
             ],
@@ -150,7 +150,7 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
             child: const Text('添加'),
           ),
         ],
@@ -192,9 +192,9 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       appBar: AppBar(
-        title: const Text('项目与特工任务看板', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        title: Text('项目与特工任务看板', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         actions: [
           IconButton(
             tooltip: '新建项目',
@@ -222,10 +222,10 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
                   itemBuilder: (context, index) {
                     if (index == _projects.length) {
                       return ActionChip(
-                        avatar: const Icon(Icons.add, size: 14, color: HermesTheme.textMuted),
-                        label: const Text('新建项目', style: TextStyle(fontSize: 11, color: HermesTheme.textMuted)),
-                        backgroundColor: HermesTheme.surfaceLight,
-                        side: const BorderSide(color: HermesTheme.borderSubtle, width: 0.8),
+                        avatar: Icon(Icons.add, size: 14, color: context.hermes.textMuted),
+                        label: Text('新建项目', style: TextStyle(fontSize: 11, color: context.hermes.textMuted)),
+                        backgroundColor: context.hermes.surfaceLight,
+                        side: BorderSide(color: context.hermes.borderSubtle, width: 0.8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         onPressed: _createNewProject,
                       );
@@ -235,10 +235,10 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
                     return ChoiceChip(
                       selected: isSelected,
                       label: Text(proj.name, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                      selectedColor: HermesTheme.primary.withOpacity(0.25),
-                      backgroundColor: HermesTheme.surfaceLight,
+                      selectedColor: context.hermes.primary.withOpacity(0.25),
+                      backgroundColor: context.hermes.surfaceLight,
                       side: BorderSide(
-                        color: isSelected ? HermesTheme.primary : HermesTheme.borderSubtle,
+                        color: isSelected ? context.hermes.primary : context.hermes.borderSubtle,
                         width: isSelected ? 1.2 : 0.8,
                       ),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -255,10 +255,10 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
               // 2. 四状态 Tab 指示条
               TabBar(
                 controller: _tabController,
-                indicatorColor: HermesTheme.primary,
+                indicatorColor: context.hermes.primary,
                 indicatorWeight: 2.5,
-                labelColor: HermesTheme.primaryLight,
-                unselectedLabelColor: HermesTheme.textDim,
+                labelColor: context.hermes.primaryLight,
+                unselectedLabelColor: context.hermes.textDim,
                 labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                 tabs: [
                   Tab(text: '待规划 (${_tasks.where((t) => t.status == KanbanStatus.backlog).length})'),
@@ -272,7 +272,7 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: HermesTheme.primary))
+          ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: context.hermes.primary))
           : TabBarView(
               controller: _tabController,
               children: [
@@ -283,8 +283,8 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
               ],
             ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: HermesTheme.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.hermes.primary,
+        foregroundColor: context.hermes.onPrimary,
         icon: const Icon(Icons.add_task_rounded, size: 18),
         label: const Text('添加任务', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
         onPressed: () => _createTask(KanbanStatus.values[_tabController.index]),
@@ -300,15 +300,15 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.dashboard_customize_outlined, size: 42, color: HermesTheme.borderHighlight),
+            Icon(Icons.dashboard_customize_outlined, size: 42, color: context.hermes.borderHighlight),
             const SizedBox(height: 12),
-            Text('当前暂无【${status.label}】任务', style: const TextStyle(fontSize: 13, color: HermesTheme.textDim)),
+            Text('当前暂无【${status.label}】任务', style: TextStyle(fontSize: 13, color: context.hermes.textDim)),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.add, size: 16),
               label: Text('指派任务到${status.label}', style: const TextStyle(fontSize: 12)),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: HermesTheme.borderSubtle),
+                side: BorderSide(color: context.hermes.borderSubtle),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () => _createTask(status),
@@ -332,16 +332,16 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
     Color statusColor;
     switch (task.status) {
       case KanbanStatus.backlog:
-        statusColor = HermesTheme.textMuted;
+        statusColor = context.hermes.textMuted;
         break;
       case KanbanStatus.inProgress:
-        statusColor = HermesTheme.accent;
+        statusColor = context.hermes.accent;
         break;
       case KanbanStatus.review:
-        statusColor = HermesTheme.warning;
+        statusColor = context.hermes.warning;
         break;
       case KanbanStatus.done:
-        statusColor = HermesTheme.textMuted;
+        statusColor = context.hermes.textMuted;
         break;
     }
 
@@ -349,9 +349,9 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: HermesTheme.surface,
+        color: context.hermes.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: HermesTheme.borderSubtle),
+        border: Border.all(color: context.hermes.borderSubtle),
         boxShadow: const [
           BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 3)),
         ],
@@ -370,27 +370,27 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
               Expanded(
                 child: Text(
                   task.title,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.hermes.textMain),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_horiz_rounded, size: 18, color: HermesTheme.textDim),
-                color: HermesTheme.surfaceElevated,
+                icon: Icon(Icons.more_horiz_rounded, size: 18, color: context.hermes.textDim),
+                color: context.hermes.surfaceElevated,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 onSelected: (val) {
                   if (val == 'delete') _deleteTask(task);
                 },
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'delete',
                     height: 36,
                     child: Row(
                       children: [
-                        Icon(Icons.delete_outline_rounded, size: 16, color: HermesTheme.danger),
-                        SizedBox(width: 8),
-                        Text('删除任务', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                        Icon(Icons.delete_outline_rounded, size: 16, color: context.hermes.danger),
+                        const SizedBox(width: 8),
+                        Text('删除任务', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                       ],
                     ),
                   ),
@@ -402,7 +402,7 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
             const SizedBox(height: 6),
             Text(
               task.description,
-              style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted, height: 1.4),
+              style: TextStyle(fontSize: 12, color: context.hermes.textMuted, height: 1.4),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
@@ -414,16 +414,16 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: HermesTheme.surfaceLight,
+                    color: context.hermes.surfaceLight,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: HermesTheme.borderSubtle, width: 0.8),
+                    border: Border.all(color: context.hermes.borderSubtle, width: 0.8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.smart_toy_rounded, size: 11, color: HermesTheme.primaryLight),
+                      Icon(Icons.smart_toy_rounded, size: 11, color: context.hermes.primaryLight),
                       const SizedBox(width: 4),
-                      Text(task.assignedAgentRole, style: const TextStyle(fontSize: 10.5, color: HermesTheme.primaryLight)),
+                      Text(task.assignedAgentRole, style: TextStyle(fontSize: 10.5, color: context.hermes.primaryLight)),
                     ],
                   ),
                 ),
@@ -435,7 +435,7 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
               if (task.status != KanbanStatus.backlog)
                 IconButton(
                   tooltip: '后退阶段',
-                  icon: const Icon(Icons.chevron_left_rounded, size: 20, color: HermesTheme.textDim),
+                  icon: Icon(Icons.chevron_left_rounded, size: 20, color: context.hermes.textDim),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _advanceTaskStatus(task, false),
                 ),
@@ -445,11 +445,11 @@ class _ProjectsKanbanScreenState extends State<ProjectsKanbanScreen> with Single
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    backgroundColor: HermesTheme.surfaceLight,
+                    backgroundColor: context.hermes.surfaceLight,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  icon: const Icon(Icons.chevron_right_rounded, size: 16, color: HermesTheme.accent),
-                  label: const Text('推进', style: TextStyle(fontSize: 11, color: HermesTheme.accent)),
+                  icon: Icon(Icons.chevron_right_rounded, size: 16, color: context.hermes.accent),
+                  label: Text('推进', style: TextStyle(fontSize: 11, color: context.hermes.accent)),
                   onPressed: () => _advanceTaskStatus(task, true),
                 ),
             ],

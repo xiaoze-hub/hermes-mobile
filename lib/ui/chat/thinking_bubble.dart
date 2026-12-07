@@ -63,16 +63,16 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: HermesTheme.surface,
+        color: context.hermes.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: widget.isStreaming
-              ? HermesTheme.warning.withOpacity(0.4)
-              : HermesTheme.borderSubtle,
+              ? context.hermes.warning.withOpacity(0.4)
+              : context.hermes.borderSubtle,
           width: 1,
         ),
         boxShadow:
-            widget.isStreaming ? const [HermesTheme.thinkingGlow] : null,
+            widget.isStreaming ? [context.hermes.thinkingGlow] : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,7 +81,7 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
           InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
             borderRadius: BorderRadius.circular(13),
-            splashColor: HermesTheme.warning.withOpacity(0.08),
+            splashColor: context.hermes.warning.withOpacity(0.08),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
@@ -97,11 +97,11 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                           margin: const EdgeInsets.only(right: 8),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: HermesTheme.warning
+                            color: context.hermes.warning
                                 .withOpacity(_pulseAnimation.value),
                             boxShadow: [
                               BoxShadow(
-                                color: HermesTheme.warning
+                                color: context.hermes.warning
                                     .withOpacity(_pulseAnimation.value * 0.6),
                                 blurRadius: 6,
                                 spreadRadius: 1,
@@ -116,19 +116,19 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                       width: 8,
                       height: 8,
                       margin: const EdgeInsets.only(right: 8),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: HermesTheme.warning,
+                        color: context.hermes.warning,
                       ),
                     ),
 
                   Text(
                     widget.isStreaming ? "正在深度推导思考..." : "已完成推导思考",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.1,
-                      color: HermesTheme.warning,
+                      color: context.hermes.warning,
                     ),
                   ),
 
@@ -138,16 +138,16 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 1.5),
                       decoration: BoxDecoration(
-                        color: HermesTheme.surfaceLight,
+                        color: context.hermes.surfaceLight,
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                            color: HermesTheme.borderSubtle, width: 0.8),
+                            color: context.hermes.borderSubtle, width: 0.8),
                       ),
                       child: Text(
                         '${widget.thinking.length} 字',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
-                          color: HermesTheme.textDim,
+                          color: context.hermes.textDim,
                         ),
                       ),
                     ),
@@ -159,10 +159,10 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                     turns: _expanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeInOut,
-                    child: const Icon(
+                    child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 18,
-                      color: HermesTheme.textMuted,
+                      color: context.hermes.textMuted,
                     ),
                   ),
                 ],
@@ -176,13 +176,13 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
             secondChild: Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: HermesTheme.borderSubtle, width: 0.8),
+                  top: BorderSide(color: context.hermes.borderSubtle, width: 0.8),
                 ),
-                color: HermesTheme.background,
+                color: context.hermes.background,
                 borderRadius:
-                    BorderRadius.vertical(bottom: Radius.circular(13)),
+                    const BorderRadius.vertical(bottom: Radius.circular(13)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,17 +190,17 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         '推导演进过程',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: HermesTheme.textMuted,
+                          color: context.hermes.textMuted,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.copy_rounded,
-                            size: 13, color: HermesTheme.textMuted),
+                        icon: Icon(Icons.copy_rounded,
+                            size: 13, color: context.hermes.textMuted),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         tooltip: '复制思考过程',
@@ -214,16 +214,16 @@ class _ThinkingBubbleState extends State<ThinkingBubble>
                     decoration: BoxDecoration(
                       border: Border(
                         left: BorderSide(
-                          color: HermesTheme.warning.withOpacity(0.4),
+                          color: context.hermes.warning.withOpacity(0.4),
                           width: 2,
                         ),
                       ),
                     ),
                     child: SelectableText(
                       widget.thinking,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: HermesTheme.textMain,
+                        color: context.hermes.textMain,
                         height: 1.55,
                         letterSpacing: 0.1,
                       ),

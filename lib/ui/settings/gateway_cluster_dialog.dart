@@ -61,7 +61,7 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         title: const Text('添加集群网关节点',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         content: Form(
@@ -106,7 +106,7 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('取消')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
             onPressed: () {
               if (form.currentState!.validate()) Navigator.pop(ctx, true);
             },
@@ -154,22 +154,22 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
     final currentUrl = widget.gatewayService.serverUrl;
 
     return AlertDialog(
-      backgroundColor: HermesTheme.surfaceElevated,
+      backgroundColor: context.hermes.surfaceElevated,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
-          const Icon(Icons.dns_rounded,
-              color: HermesTheme.primaryLight, size: 20),
+          Icon(Icons.dns_rounded,
+              color: context.hermes.primaryLight, size: 20),
           const SizedBox(width: 8),
-          const Text('网关集群与节点切换',
+          Text('网关集群与节点切换',
               style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: HermesTheme.textMain)),
+                  color: context.hermes.textMain)),
           const Spacer(),
           IconButton(
-            icon: const Icon(Icons.add_circle_outline_rounded,
-                color: HermesTheme.accent, size: 20),
+            icon: Icon(Icons.add_circle_outline_rounded,
+                color: context.hermes.accent, size: 20),
             tooltip: '添加新网关节点',
             onPressed: _addNewProfile,
           ),
@@ -178,20 +178,20 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
       content: SizedBox(
         width: double.maxFinite,
         child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: HermesTheme.primary))
+            ? Center(
+                child: CircularProgressIndicator(color: context.hermes.primary))
             : _profiles.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
                     child: Text('暂无已保存的集群节点',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: HermesTheme.textMuted)),
+                        style: TextStyle(color: context.hermes.textMuted)),
                   )
                 : ListView.separated(
                     shrinkWrap: true,
                     itemCount: _profiles.length,
                     separatorBuilder: (_, __) =>
-                        const Divider(color: HermesTheme.borderSubtle, height: 1),
+                        Divider(color: context.hermes.borderSubtle, height: 1),
                     itemBuilder: (ctx, i) {
                       final p = _profiles[i];
                       final isActive = p.serverUrl == currentUrl;
@@ -204,8 +204,8 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
                               ? Icons.radio_button_checked_rounded
                               : Icons.radio_button_unchecked_rounded,
                           color: isActive
-                              ? HermesTheme.accent
-                              : HermesTheme.textDim,
+                              ? context.hermes.accent
+                              : context.hermes.textDim,
                           size: 18,
                         ),
                         title: Text(
@@ -216,26 +216,26 @@ class _GatewayClusterDialogState extends State<GatewayClusterDialog> {
                                 ? FontWeight.bold
                                 : FontWeight.normal,
                             color: isActive
-                                ? HermesTheme.accent
-                                : HermesTheme.textMain,
+                                ? context.hermes.accent
+                                : context.hermes.textMain,
                           ),
                         ),
                         subtitle: Text(
                           p.serverUrl,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 11,
                               fontFamily: 'monospace',
-                              color: HermesTheme.textDim),
+                              color: context.hermes.textDim),
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (!isActive && _profiles.length > 1)
                               IconButton(
-                                icon: const Icon(Icons.delete_outline_rounded,
-                                    size: 16, color: HermesTheme.textDim),
+                                icon: Icon(Icons.delete_outline_rounded,
+                                    size: 16, color: context.hermes.textDim),
                                 onPressed: () => _deleteProfile(p),
                               ),
                           ],

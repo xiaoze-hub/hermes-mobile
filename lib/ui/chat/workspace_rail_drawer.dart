@@ -110,7 +110,7 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       width: MediaQuery.of(context).size.width * 0.88,
       child: SafeArea(
         child: Column(
@@ -118,8 +118,8 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
             // 顶栏：工作区侧轨信息
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: HermesTheme.border)),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: context.hermes.border)),
               ),
               child: Row(
                 children: [
@@ -127,14 +127,14 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      gradient: HermesTheme.userBubbleGradient,
+                      gradient: context.hermes.userBubbleGradient,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.developer_board_rounded,
-                        color: Colors.white, size: 16),
+                    child: Icon(Icons.developer_board_rounded,
+                        color: context.hermes.textMain, size: 16),
                   ),
                   const SizedBox(width: 8),
-                  const Column(
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -142,20 +142,20 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: HermesTheme.textMain,
+                          color: context.hermes.textMain,
                           letterSpacing: 0.8,
                         ),
                       ),
                       Text(
                         '桌面级工作区控制舱',
-                        style: TextStyle(fontSize: 10, color: HermesTheme.textDim),
+                        style: TextStyle(fontSize: 10, color: context.hermes.textDim),
                       ),
                     ],
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded,
-                        size: 20, color: HermesTheme.textDim),
+                    icon: Icon(Icons.close_rounded,
+                        size: 20, color: context.hermes.textDim),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -165,9 +165,9 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
             // Tab 切换：[终端] [文件] [工件]
             TabBar(
               controller: _tabController,
-              indicatorColor: HermesTheme.accent,
-              labelColor: HermesTheme.accent,
-              unselectedLabelColor: HermesTheme.textDim,
+              indicatorColor: context.hermes.accent,
+              labelColor: context.hermes.accent,
+              unselectedLabelColor: context.hermes.textDim,
               labelStyle:
                   const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               tabs: const [
@@ -209,12 +209,12 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
               final item = _quickTerminalCommands[idx];
               return ActionChip(
                 label: Text(item['label']!),
-                labelStyle: const TextStyle(
+                labelStyle: TextStyle(
                   fontSize: 10,
                   fontFamily: 'monospace',
-                  color: HermesTheme.primaryLight,
+                  color: context.hermes.primaryLight,
                 ),
-                backgroundColor: HermesTheme.surfaceLight,
+                backgroundColor: context.hermes.surfaceLight,
                 visualDensity: VisualDensity.compact,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6)),
@@ -230,16 +230,16 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
             margin: const EdgeInsets.fromLTRB(10, 4, 10, 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: HermesTheme.background,
+              color: context.hermes.background,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: HermesTheme.borderSubtle),
+              border: Border.all(color: context.hermes.borderSubtle),
             ),
             child: _terminalHistory.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       '终端就绪。输入命令或点击上方快捷芯片，直接下发到 Linux 服务器。',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11, color: HermesTheme.textDim),
+                      style: TextStyle(fontSize: 11, color: context.hermes.textDim),
                     ),
                   )
                 : ListView.builder(
@@ -262,39 +262,40 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
                   controller: _cmdCtrl,
                   decoration: InputDecoration(
                     prefixText: '\$ ',
-                    prefixStyle: const TextStyle(
-                      color: HermesTheme.accent,
+                    prefixStyle: TextStyle(
+                      color: context.hermes.accent,
                       fontFamily: 'monospace',
                       fontWeight: FontWeight.bold,
                     ),
                     hintText: '输入 Linux 终端命令...',
                     hintStyle: const TextStyle(fontSize: 12),
                     filled: true,
-                    fillColor: HermesTheme.surfaceLight,
+                    fillColor: context.hermes.surfaceLight,
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: HermesTheme.borderSubtle),
+                      borderSide: BorderSide(color: context.hermes.borderSubtle),
                     ),
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 12,
-                      color: HermesTheme.textMain),
+                      color: context.hermes.textMain),
                   onSubmitted: _runTerminalCommand,
                 ),
               ),
               const SizedBox(width: 8),
               IconButton.filled(
                 style: IconButton.styleFrom(
-                    backgroundColor: HermesTheme.primary),
+                    backgroundColor: context.hermes.primary,
+                    foregroundColor: context.hermes.onPrimary),
                 icon: _runningCmd
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2, color: context.hermes.onPrimary),
                       )
                     : const Icon(Icons.arrow_upward_rounded, size: 16),
                 onPressed: () => _runTerminalCommand(_cmdCtrl.text),
@@ -314,12 +315,12 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
+            Text(
               '工作区文件 (WORKSPACE)',
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: HermesTheme.textMain),
+                  color: context.hermes.textMain),
             ),
             TextButton.icon(
               onPressed: () {
@@ -347,25 +348,25 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
-        color: HermesTheme.surfaceLight,
+        color: context.hermes.surfaceLight,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: HermesTheme.borderSubtle),
+        border: Border.all(color: context.hermes.borderSubtle),
       ),
       child: ListTile(
         dense: true,
         leading: Icon(icon,
             size: 18,
-            color: isDir ? HermesTheme.primaryLight : HermesTheme.accent),
+            color: isDir ? context.hermes.primaryLight : context.hermes.accent),
         title: Text(name,
-            style: const TextStyle(
+            style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: HermesTheme.textMain)),
+                color: context.hermes.textMain)),
         subtitle: Text(desc,
-            style: const TextStyle(fontSize: 10, color: HermesTheme.textDim)),
-        trailing: const Icon(Icons.chevron_right_rounded,
-            size: 16, color: HermesTheme.textDim),
+            style: TextStyle(fontSize: 10, color: context.hermes.textDim)),
+        trailing: Icon(Icons.chevron_right_rounded,
+            size: 16, color: context.hermes.textDim),
         onTap: () {
           _runTerminalCommand('cat $name || head -n 30 $name');
           _tabController.animateTo(0);
@@ -379,19 +380,19 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
     final artifacts = _collectedArtifacts;
 
     if (artifacts.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.category_outlined,
-                  size: 36, color: HermesTheme.textDim),
-              SizedBox(height: 12),
+                  size: 36, color: context.hermes.textDim),
+              const SizedBox(height: 12),
               Text(
                 '当前会话尚未产生独立工件。\n特工生成的代码补丁、脚本和子智能体汇报将自动收纳于此。',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: HermesTheme.textMuted),
+                style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
               ),
             ],
           ),
@@ -409,9 +410,9 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: HermesTheme.surface,
+            color: context.hermes.surface,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: HermesTheme.borderSubtle),
+            border: Border.all(color: context.hermes.borderSubtle),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,10 +420,10 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: const BoxDecoration(
-                  color: HermesTheme.surface,
+                decoration: BoxDecoration(
+                  color: context.hermes.surface,
                   borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(9)),
+                      const BorderRadius.vertical(top: Radius.circular(9)),
                 ),
                 child: Row(
                   children: [
@@ -432,8 +433,8 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
                           : Icons.auto_awesome_rounded,
                       size: 13,
                       color: isDiff
-                          ? HermesTheme.primaryLight
-                          : HermesTheme.accent,
+                          ? context.hermes.primaryLight
+                          : context.hermes.accent,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -441,16 +442,16 @@ class _WorkspaceRailDrawerState extends State<WorkspaceRailDrawer>
                         item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: HermesTheme.textMain,
+                          color: context.hermes.textMain,
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.copy_rounded,
-                          size: 12, color: HermesTheme.textDim),
+                      icon: Icon(Icons.copy_rounded,
+                          size: 12, color: context.hermes.textDim),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       tooltip: '复制内容',

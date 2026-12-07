@@ -27,9 +27,9 @@ class DiffCardView extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: HermesTheme.background,
+        color: context.hermes.background,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: HermesTheme.borderSubtle, width: 0.8),
+        border: Border.all(color: context.hermes.borderSubtle, width: 0.8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,23 +37,23 @@ class DiffCardView extends StatelessWidget {
           // Diff 顶部标题栏与改动统计
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: const BoxDecoration(
-              color: HermesTheme.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
+            decoration: BoxDecoration(
+              color: context.hermes.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.difference_rounded,
-                    size: 13, color: HermesTheme.primaryLight),
+                Icon(Icons.difference_rounded,
+                    size: 13, color: context.hermes.primaryLight),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     fileName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: HermesTheme.textMain,
+                      color: context.hermes.textMain,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -64,16 +64,16 @@ class DiffCardView extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
-                      color: HermesTheme.accent.withOpacity(0.18),
+                      color: context.hermes.accent.withOpacity(0.18),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       '+$additions',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: HermesTheme.accent,
+                        color: context.hermes.accent,
                       ),
                     ),
                   ),
@@ -83,24 +83,24 @@ class DiffCardView extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
-                      color: HermesTheme.danger.withOpacity(0.18),
+                      color: context.hermes.danger.withOpacity(0.18),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       '-$deletions',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: HermesTheme.danger,
+                        color: context.hermes.danger,
                       ),
                     ),
                   ),
                 ],
                 const SizedBox(width: 6),
                 IconButton(
-                  icon: const Icon(Icons.copy_rounded,
-                      size: 13, color: HermesTheme.textDim),
+                  icon: Icon(Icons.copy_rounded,
+                      size: 13, color: context.hermes.textDim),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   tooltip: '复制完整 Diff 补丁',
@@ -126,24 +126,24 @@ class DiffCardView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: lines.map((line) {
                 Color? bg;
-                Color textColor = HermesTheme.textMain;
+                Color textColor = context.hermes.textMain;
                 FontWeight weight = FontWeight.normal;
 
                 if (line.startsWith('+') && !line.startsWith('+++')) {
-                  bg = const Color(0x2210B981);
-                  textColor = HermesTheme.accent;
+                  bg = context.hermes.accent.withOpacity(0.13);
+                  textColor = context.hermes.accent;
                 } else if (line.startsWith('-') && !line.startsWith('---')) {
-                  bg = const Color(0x22EF4444);
-                  textColor = HermesTheme.danger;
+                  bg = context.hermes.danger.withOpacity(0.13);
+                  textColor = context.hermes.danger;
                 } else if (line.startsWith('@@')) {
-                  bg = const Color(0x18818CF8);
-                  textColor = HermesTheme.textMuted;
+                  bg = context.hermes.cyan.withOpacity(0.09);
+                  textColor = context.hermes.textMuted;
                   weight = FontWeight.bold;
                 } else if (line.startsWith('diff --git') ||
                     line.startsWith('index ') ||
                     line.startsWith('---') ||
                     line.startsWith('+++')) {
-                  textColor = HermesTheme.textDim;
+                  textColor = context.hermes.textDim;
                   weight = FontWeight.w600;
                 }
 

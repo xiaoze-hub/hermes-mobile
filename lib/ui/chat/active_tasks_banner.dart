@@ -60,22 +60,22 @@ class _ActiveTasksBannerState extends State<ActiveTasksBanner>
     switch (primary.category) {
       case ToolCategory.subagent:
         icon = Icons.smart_toy_rounded;
-        accentColor = HermesTheme.textMuted;
+        accentColor = context.hermes.textMuted;
         prefix = '子智能体协同中';
         break;
       case ToolCategory.cron:
         icon = Icons.schedule_rounded;
-        accentColor = HermesTheme.warning;
+        accentColor = context.hermes.warning;
         prefix = '定时计划任务执行中';
         break;
       case ToolCategory.daemon:
         icon = Icons.memory_rounded;
-        accentColor = HermesTheme.textMuted;
+        accentColor = context.hermes.textMuted;
         prefix = '后台脚本常驻运行';
         break;
       default:
         icon = Icons.terminal_rounded;
-        accentColor = HermesTheme.accent;
+        accentColor = context.hermes.accent;
         prefix = '特工后台任务处理中';
         break;
     }
@@ -83,7 +83,7 @@ class _ActiveTasksBannerState extends State<ActiveTasksBanner>
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       decoration: BoxDecoration(
-        color: HermesTheme.surface.withOpacity(0.95),
+        color: context.hermes.surface.withOpacity(0.95),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: accentColor.withOpacity(0.5), width: 1.2),
         boxShadow: [
@@ -163,20 +163,20 @@ class _ActiveTasksBannerState extends State<ActiveTasksBanner>
                             ),
                           ],
                           const SizedBox(width: 6),
-                          const Text(
+                          Text(
                             '点击查看日志 ▸',
                             style: TextStyle(
                               fontSize: 9.5,
-                              color: HermesTheme.textDim,
+                              color: context.hermes.textDim,
                             ),
                           ),
                           const Spacer(),
                           Text(
                             primary.elapsedFormatted,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 10,
-                              color: HermesTheme.textDim,
+                              color: context.hermes.textDim,
                             ),
                           ),
                         ],
@@ -186,10 +186,10 @@ class _ActiveTasksBannerState extends State<ActiveTasksBanner>
                         primary.detail.isNotEmpty ? primary.detail : primary.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,
-                          color: HermesTheme.textMain,
+                          color: context.hermes.textMain,
                         ),
                       ),
                     ],
@@ -201,8 +201,8 @@ class _ActiveTasksBannerState extends State<ActiveTasksBanner>
                 // 终止按钮
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: HermesTheme.danger,
-                    side: const BorderSide(color: HermesTheme.danger, width: 0.8),
+                    foregroundColor: context.hermes.danger,
+                    side: BorderSide(color: context.hermes.danger, width: 0.8),
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     minimumSize: const Size(40, 26),
                     visualDensity: VisualDensity.compact,

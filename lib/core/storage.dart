@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/project.dart';
@@ -391,6 +392,19 @@ class HermesStorage {
   }
 
   // --- 系统设置偏好 ---
+  Future<ThemeMode> loadThemeMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return ThemeMode.values.asNameMap()[prefs.getString('hermes_theme_mode')] ??
+        ThemeMode.dark;
+  }
+
+  Future<void> saveThemeMode(ThemeMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString('hermes_theme_mode', mode.name)) {
+      throw StateError('无法保存外观设置');
+    }
+  }
+
   Future<bool> getTabStripEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool('hermes_pref_tab_strip') ?? true;

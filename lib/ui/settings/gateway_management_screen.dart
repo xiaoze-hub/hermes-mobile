@@ -199,7 +199,7 @@ class _GatewayManagementScreenState extends State<GatewayManagementScreen> {
                         Text(_error!,
                             textAlign: TextAlign.center,
                             style:
-                                const TextStyle(color: HermesTheme.textMuted)),
+                                TextStyle(color: context.hermes.textMuted)),
                         TextButton(onPressed: _refresh, child: const Text('重试'))
                       ])))
               : RefreshIndicator(
@@ -217,8 +217,8 @@ class _GatewayManagementScreenState extends State<GatewayManagementScreen> {
                                 '${widget.gateway.serverUrl}\n当前模型：$current',
                                 maxLines: 3),
                             isThreeLine: true,
-                            trailing: const Icon(Icons.check_circle,
-                                color: HermesTheme.accent))),
+                            trailing: Icon(Icons.check_circle,
+                                color: context.hermes.accent))),
                     const SizedBox(height: 20),
                     _sectionTitle('模型'),
                     Card(
@@ -257,8 +257,8 @@ class _GatewayManagementScreenState extends State<GatewayManagementScreen> {
                       Padding(
                           padding: const EdgeInsets.only(top: 14),
                           child: Text(_notice,
-                              style: const TextStyle(
-                                  color: HermesTheme.textMuted))),
+                              style: TextStyle(
+                                  color: context.hermes.textMuted))),
                     if (_working)
                       const Padding(
                           padding: EdgeInsets.only(top: 12),

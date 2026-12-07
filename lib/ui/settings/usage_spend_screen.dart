@@ -43,9 +43,9 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
     final estimatedCostCny = estimatedCostUsd * 7.25;
 
     return Scaffold(
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       appBar: AppBar(
-        title: const Text('Token 用量与开销大盘', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        title: Text('Token 用量与开销大盘', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         actions: [
           IconButton(
             tooltip: '刷新数据',
@@ -55,7 +55,7 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: HermesTheme.primary))
+          ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: context.hermes.primary))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
               children: [
@@ -63,13 +63,13 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [HermesTheme.surfaceLight, HermesTheme.surface],
+                      colors: [context.hermes.surfaceLight, context.hermes.surface],
                     ),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: HermesTheme.primary.withOpacity(0.4)),
+                    border: Border.all(color: context.hermes.primary.withOpacity(0.4)),
                     boxShadow: const [
                       BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4)),
                     ],
@@ -77,11 +77,11 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.account_balance_wallet_outlined, size: 18, color: HermesTheme.accent),
-                          SizedBox(width: 8),
-                          Text('预估 API 累计算力开销', style: TextStyle(fontSize: 12, color: HermesTheme.textMuted)),
+                          Icon(Icons.account_balance_wallet_outlined, size: 18, color: context.hermes.accent),
+                          const SizedBox(width: 8),
+                          Text('预估 API 累计算力开销', style: TextStyle(fontSize: 12, color: context.hermes.textMuted)),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -91,17 +91,17 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
                         children: [
                           Text(
                             '\$${estimatedCostUsd.toStringAsFixed(3)}',
-                            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
+                            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: context.hermes.textMain),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             '≈ ¥${estimatedCostCny.toStringAsFixed(2)}',
-                            style: const TextStyle(fontSize: 14, color: HermesTheme.accent, fontWeight: FontWeight.w600),
+                            style: TextStyle(fontSize: 14, color: context.hermes.accent, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      const Divider(color: HermesTheme.borderSubtle, height: 1),
+                      Divider(color: context.hermes.borderSubtle, height: 1),
                       const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -118,18 +118,18 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
                 const SizedBox(height: 20),
 
                 // 2. 模型用量细分占比
-                const Text('各模型算力分布明细', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+                Text('各模型算力分布明细', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
                 const SizedBox(height: 10),
                 if (models.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: HermesTheme.surface,
+                      color: context.hermes.surface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: HermesTheme.borderSubtle),
+                      border: Border.all(color: context.hermes.borderSubtle),
                     ),
-                    child: const Center(
-                      child: Text('当前暂无模型请求记录，下发指令后将在此自动统计', style: TextStyle(fontSize: 12, color: HermesTheme.textDim)),
+                    child: Center(
+                      child: Text('当前暂无模型请求记录，下发指令后将在此自动统计', style: TextStyle(fontSize: 12, color: context.hermes.textDim)),
                     ),
                   )
                 else
@@ -146,9 +146,9 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: HermesTheme.surface,
+                        color: context.hermes.surface,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: HermesTheme.borderSubtle),
+                        border: Border.all(color: context.hermes.borderSubtle),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,23 +156,23 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(modelName, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
-                              Text('${(ratio * 100).toStringAsFixed(1)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: HermesTheme.primaryLight)),
+                              Text(modelName, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
+                              Text('${(ratio * 100).toStringAsFixed(1)}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.hermes.primaryLight)),
                             ],
                           ),
                           const SizedBox(height: 8),
                           LinearProgressIndicator(
                             value: ratio,
-                            backgroundColor: HermesTheme.surfaceLight,
-                            color: HermesTheme.primary,
+                            backgroundColor: context.hermes.surfaceLight,
+                            color: context.hermes.primary,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           const SizedBox(height: 10),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Token 消耗: ${_formatNumber(mTotal)}', style: const TextStyle(fontSize: 11, color: HermesTheme.textMuted)),
-                              Text('请求: $mRequests 次', style: const TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+                              Text('Token 消耗: ${_formatNumber(mTotal)}', style: TextStyle(fontSize: 11, color: context.hermes.textMuted)),
+                              Text('请求: $mRequests 次', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
                             ],
                           ),
                         ],
@@ -188,9 +188,9 @@ class _UsageSpendScreenState extends State<UsageSpendScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10.5, color: HermesTheme.textDim)),
+        Text(label, style: TextStyle(fontSize: 10.5, color: context.hermes.textDim)),
         const SizedBox(height: 4),
-        Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        Text(value, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
       ],
     );
   }

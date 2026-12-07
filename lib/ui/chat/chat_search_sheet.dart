@@ -124,8 +124,8 @@ class _ChatSearchSheetState extends State<ChatSearchSheet> {
                                   query.isEmpty
                                       ? '输入关键词查找消息或附件'
                                       : '已加载的消息中没有匹配项',
-                                  style: const TextStyle(
-                                      color: HermesTheme.textMuted)),
+                                  style: TextStyle(
+                                      color: context.hermes.textMuted)),
                             if (_failed) const Text('加载失败，请重试'),
                             if (_history.hasOlder && query.isNotEmpty)
                               TextButton.icon(

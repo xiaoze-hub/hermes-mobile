@@ -174,7 +174,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
-          backgroundColor: HermesTheme.surfaceElevated,
+          backgroundColor: context.hermes.surfaceElevated,
           title: const Text('管理会话标签',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           content: Wrap(
@@ -194,15 +194,15 @@ class _SessionDrawerState extends State<SessionDrawer> {
                     }
                   });
                 },
-                selectedColor: HermesTheme.primary.withOpacity(0.3),
-                checkmarkColor: HermesTheme.primaryLight,
+                selectedColor: context.hermes.primary.withOpacity(0.3),
+                checkmarkColor: context.hermes.primaryLight,
               );
             }).toList(),
           ),
           actions: [
             FilledButton(
               style:
-                  FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+                  FilledButton.styleFrom(backgroundColor: context.hermes.primary),
               onPressed: () async {
                 Navigator.pop(ctx);
                 await _storage.setSessionTags(session.id, current);
@@ -248,7 +248,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
     final requestedTitle = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('重命名任务会话',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -271,7 +271,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
             child: const Text('保存修改'),
           ),
         ],
@@ -311,13 +311,13 @@ class _SessionDrawerState extends State<SessionDrawer> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('删除会话',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: Text(
           '确定要删除会话「${session.title}」吗？云端任务历史记录也将被彻底清空。',
-          style: const TextStyle(fontSize: 13, color: HermesTheme.textMuted),
+          style: TextStyle(fontSize: 13, color: context.hermes.textMuted),
         ),
         actions: [
           TextButton(
@@ -325,7 +325,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
               child: const Text('取消')),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.danger),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.danger),
             child: const Text('彻底删除'),
           ),
         ],
@@ -365,11 +365,11 @@ class _SessionDrawerState extends State<SessionDrawer> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      gradient: HermesTheme.userBubbleGradient,
+                      gradient: context.hermes.userBubbleGradient,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.hub_rounded,
-                        color: Colors.white, size: 18),
+                    child: Icon(Icons.hub_rounded,
+                        color: context.hermes.textMain, size: 18),
                   ),
                   const SizedBox(width: 10),
                   const Expanded(
@@ -382,14 +382,14 @@ class _SessionDrawerState extends State<SessionDrawer> {
                   ),
                   IconButton(
                     icon: _loading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: HermesTheme.primary),
+                                strokeWidth: 2, color: context.hermes.primary),
                           )
-                        : const Icon(Icons.refresh_rounded,
-                            size: 18, color: HermesTheme.textMuted),
+                        : Icon(Icons.refresh_rounded,
+                            size: 18, color: context.hermes.textMuted),
                     tooltip: '刷新会话',
                     onPressed: _loading ? null : _loadSessions,
                   ),
@@ -410,21 +410,21 @@ class _SessionDrawerState extends State<SessionDrawer> {
                 child: Container(
                   height: 42,
                   decoration: BoxDecoration(
-                    gradient: HermesTheme.userBubbleGradient,
+                    gradient: context.hermes.userBubbleGradient,
                     borderRadius: BorderRadius.circular(12),
-                    boxShadow: const [HermesTheme.primaryGlow],
+                    boxShadow: [context.hermes.primaryGlow],
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_rounded, size: 18, color: Colors.white),
-                      SizedBox(width: 6),
+                      Icon(Icons.add_rounded, size: 18, color: context.hermes.textMain),
+                      const SizedBox(width: 6),
                       Text(
                         "开启全新任务会话",
                         style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white),
+                            color: context.hermes.textMain),
                       ),
                     ],
                   ),
@@ -440,22 +440,22 @@ class _SessionDrawerState extends State<SessionDrawer> {
                 onChanged: _onSearchChanged,
                 decoration: InputDecoration(
                   hintText: '搜索历史指令与会话...',
-                  prefixIcon: const Icon(Icons.search_rounded,
-                      size: 18, color: HermesTheme.textDim),
+                  prefixIcon: Icon(Icons.search_rounded,
+                      size: 18, color: context.hermes.textDim),
                   suffixIcon: _searching
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
+                      ? Padding(
+                          padding: const EdgeInsets.all(12),
                           child: SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(
-                                strokeWidth: 1.8, color: HermesTheme.primary),
+                                strokeWidth: 1.8, color: context.hermes.primary),
                           ),
                         )
                       : _query.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.close_rounded,
-                                  size: 16, color: HermesTheme.textDim),
+                              icon: Icon(Icons.close_rounded,
+                                  size: 16, color: context.hermes.textDim),
                               onPressed: () {
                                 _searchController.clear();
                                 _onSearchChanged('');
@@ -463,27 +463,27 @@ class _SessionDrawerState extends State<SessionDrawer> {
                             )
                           : null,
                   filled: true,
-                  fillColor: HermesTheme.surfaceLight,
+                  fillColor: context.hermes.surfaceLight,
                   contentPadding:
                       const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide:
-                        const BorderSide(color: HermesTheme.borderSubtle),
+                        BorderSide(color: context.hermes.borderSubtle),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide:
-                        const BorderSide(color: HermesTheme.borderSubtle),
+                        BorderSide(color: context.hermes.borderSubtle),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(
-                        color: HermesTheme.primary, width: 1.2),
+                    borderSide: BorderSide(
+                        color: context.hermes.primary, width: 1.2),
                   ),
                 ),
                 style:
-                    const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                    TextStyle(fontSize: 13, color: context.hermes.textMain),
               ),
             ),
 
@@ -510,11 +510,11 @@ class _SessionDrawerState extends State<SessionDrawer> {
                       fontWeight:
                           isSelected ? FontWeight.bold : FontWeight.normal,
                       color: isSelected
-                          ? HermesTheme.primaryLight
-                          : HermesTheme.textDim,
+                          ? context.hermes.primaryLight
+                          : context.hermes.textDim,
                     ),
-                    backgroundColor: HermesTheme.surfaceLight,
-                    selectedColor: HermesTheme.primary.withOpacity(0.25),
+                    backgroundColor: context.hermes.surfaceLight,
+                    selectedColor: context.hermes.primary.withOpacity(0.25),
                     visualDensity: VisualDensity.compact,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
@@ -524,14 +524,14 @@ class _SessionDrawerState extends State<SessionDrawer> {
             ),
 
             const SizedBox(height: 6),
-            const Divider(color: HermesTheme.border, height: 1),
+            Divider(color: context.hermes.border, height: 1),
 
             // 会话列表
             Expanded(
               child: _loading && _sessions.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: HermesTheme.primary))
+                          strokeWidth: 2, color: context.hermes.primary))
                   : _error != null && _sessions.isEmpty
                       ? Center(
                           child: Padding(
@@ -540,9 +540,9 @@ class _SessionDrawerState extends State<SessionDrawer> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(_error!,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 12,
-                                        color: HermesTheme.textDim),
+                                        color: context.hermes.textDim),
                                     textAlign: TextAlign.center),
                                 const SizedBox(height: 8),
                                 OutlinedButton(
@@ -559,13 +559,13 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                 _query.isNotEmpty
                                     ? "没有找到符合条件的会话"
                                     : "暂无历史会话记录",
-                                style: const TextStyle(
-                                    color: HermesTheme.textDim, fontSize: 13),
+                                style: TextStyle(
+                                    color: context.hermes.textDim, fontSize: 13),
                               ),
                             )
                           : RefreshIndicator(
-                              color: HermesTheme.accent,
-                              backgroundColor: HermesTheme.surfaceElevated,
+                              color: context.hermes.accent,
+                              backgroundColor: context.hermes.surfaceElevated,
                               onRefresh: _loadSessions,
                               child: ListView.builder(
                                 physics: const AlwaysScrollableScrollPhysics(),
@@ -585,8 +585,8 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                         row.section!,
                                         style: TextStyle(
                                           color: isPinnedSection
-                                              ? HermesTheme.textMuted
-                                              : HermesTheme.textDim,
+                                              ? context.hermes.textMuted
+                                              : context.hermes.textDim,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                           letterSpacing: 0.3,
@@ -609,21 +609,21 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                       padding: const EdgeInsets.symmetric(horizontal: 14),
                                       alignment: Alignment.centerLeft,
                                       decoration: BoxDecoration(
-                                        color: HermesTheme.textMuted.withOpacity(0.18),
+                                        color: context.hermes.textMuted.withOpacity(0.18),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.push_pin_rounded,
-                                              size: 16, color: HermesTheme.textMuted),
+                                          Icon(Icons.push_pin_rounded,
+                                              size: 16, color: context.hermes.textMuted),
                                           const SizedBox(width: 6),
                                           Text(
                                             isPinned ? '取消置顶' : '置顶会话',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.bold,
-                                              color: HermesTheme.textMuted,
+                                              color: context.hermes.textMuted,
                                             ),
                                           ),
                                         ],
@@ -634,10 +634,10 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                       padding: const EdgeInsets.symmetric(horizontal: 14),
                                       alignment: Alignment.centerRight,
                                       decoration: BoxDecoration(
-                                        color: HermesTheme.danger.withOpacity(0.18),
+                                        color: context.hermes.danger.withOpacity(0.18),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
@@ -645,12 +645,12 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                             style: TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.bold,
-                                              color: HermesTheme.danger,
+                                              color: context.hermes.danger,
                                             ),
                                           ),
-                                          SizedBox(width: 6),
+                                          const SizedBox(width: 6),
                                           Icon(Icons.delete_outline_rounded,
-                                              size: 16, color: HermesTheme.danger),
+                                              size: 16, color: context.hermes.danger),
                                         ],
                                       ),
                                     ),
@@ -668,12 +668,12 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                       margin: const EdgeInsets.only(bottom: 4),
                                       decoration: BoxDecoration(
                                         color: isSelected
-                                            ? HermesTheme.surfaceLight
+                                            ? context.hermes.surfaceLight
                                             : Colors.transparent,
                                         borderRadius: BorderRadius.circular(10),
                                         border: Border.all(
                                           color: isSelected
-                                              ? HermesTheme.primary.withOpacity(0.5)
+                                              ? context.hermes.primary.withOpacity(0.5)
                                               : Colors.transparent,
                                           width: 1,
                                         ),
@@ -686,16 +686,16 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                     contentPadding:
                                         const EdgeInsets.only(left: 10, right: 4),
                                     leading: isPinned
-                                        ? const Icon(Icons.push_pin_rounded,
-                                            size: 16, color: HermesTheme.textMuted)
+                                        ? Icon(Icons.push_pin_rounded,
+                                            size: 16, color: context.hermes.textMuted)
                                         : Icon(
                                             isSelected
                                                 ? Icons.terminal_rounded
                                                 : Icons.chat_bubble_outline_rounded,
                                             size: 16,
                                             color: isSelected
-                                                ? HermesTheme.accent
-                                                : HermesTheme.textMuted,
+                                                ? context.hermes.accent
+                                                : context.hermes.textMuted,
                                           ),
                                     title: Text(
                                       session.title,
@@ -707,8 +707,8 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                             ? FontWeight.w600
                                             : FontWeight.normal,
                                         color: isSelected
-                                            ? HermesTheme.textMain
-                                            : HermesTheme.textMuted,
+                                            ? context.hermes.textMain
+                                            : context.hermes.textMuted,
                                       ),
                                     ),
                                     subtitle: tags.isNotEmpty
@@ -724,16 +724,16 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                                           horizontal: 4,
                                                           vertical: 1),
                                                   decoration: BoxDecoration(
-                                                    color: HermesTheme.primary
+                                                    color: context.hermes.primary
                                                         .withOpacity(0.15),
                                                     borderRadius:
                                                         BorderRadius.circular(4),
                                                   ),
                                                   child: Text(
                                                     '#$t',
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                         fontSize: 9,
-                                                        color: HermesTheme
+                                                        color: context.hermes
                                                             .primaryLight),
                                                   ),
                                                 );
@@ -743,10 +743,10 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                         : null,
                                     trailing: PopupMenuButton<String>(
                                       tooltip: '会话操作',
-                                      icon: const Icon(Icons.more_horiz_rounded,
+                                      icon: Icon(Icons.more_horiz_rounded,
                                           size: 18,
-                                          color: HermesTheme.textDim),
-                                      color: HermesTheme.surfaceElevated,
+                                          color: context.hermes.textDim),
+                                      color: context.hermes.surfaceElevated,
                                       shape: RoundedRectangleBorder(
                                           borderRadius:
                                               BorderRadius.circular(12)),
@@ -772,65 +772,65 @@ class _SessionDrawerState extends State<SessionDrawer> {
                                                     ? Icons.push_pin_outlined
                                                     : Icons.push_pin_rounded,
                                                 size: 16,
-                                                color: HermesTheme.textMuted,
+                                                color: context.hermes.textMuted,
                                               ),
                                               const SizedBox(width: 8),
                                               Text(isPinned ? '取消置顶' : '置顶此会话',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                       fontSize: 13,
                                                       color:
-                                                          HermesTheme.textMain)),
+                                                          context.hermes.textMain)),
                                             ],
                                           ),
                                         ),
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'tags',
                                           height: 38,
                                           child: Row(
                                             children: [
                                               Icon(Icons.label_outline_rounded,
                                                   size: 16,
-                                                  color: HermesTheme.accent),
-                                              SizedBox(width: 8),
+                                                  color: context.hermes.accent),
+                                              const SizedBox(width: 8),
                                               Text('设置会话标签',
                                                   style: TextStyle(
                                                       fontSize: 13,
                                                       color:
-                                                          HermesTheme.textMain)),
+                                                          context.hermes.textMain)),
                                             ],
                                           ),
                                         ),
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'rename',
                                           height: 38,
                                           child: Row(
                                             children: [
                                               Icon(Icons.edit_rounded,
                                                   size: 16,
-                                                  color: HermesTheme.textMuted),
-                                              SizedBox(width: 8),
+                                                  color: context.hermes.textMuted),
+                                              const SizedBox(width: 8),
                                               Text('重命名会话',
                                                   style: TextStyle(
                                                       fontSize: 13,
                                                       color:
-                                                          HermesTheme.textMain)),
+                                                          context.hermes.textMain)),
                                             ],
                                           ),
                                         ),
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'delete',
                                           height: 38,
                                           child: Row(
                                             children: [
                                               Icon(Icons.delete_outline_rounded,
                                                   size: 16,
-                                                  color: HermesTheme.danger),
-                                              SizedBox(width: 8),
+                                                  color: context.hermes.danger),
+                                              const SizedBox(width: 8),
                                               Text('删除此会话',
                                                   style: TextStyle(
                                                       fontSize: 13,
                                                       color:
-                                                          HermesTheme.danger)),
+                                                          context.hermes.danger)),
                                             ],
                                           ),
                                         ),
@@ -851,9 +851,9 @@ class _SessionDrawerState extends State<SessionDrawer> {
 
             // 项目与任务看板快捷入口
             Container(
-              decoration: const BoxDecoration(
-                color: HermesTheme.surface,
-                border: Border(top: BorderSide(color: HermesTheme.borderSubtle, width: 0.8)),
+              decoration: BoxDecoration(
+                color: context.hermes.surface,
+                border: Border(top: BorderSide(color: context.hermes.borderSubtle, width: 0.8)),
               ),
               child: ListTile(
                 dense: true,
@@ -862,17 +862,17 @@ class _SessionDrawerState extends State<SessionDrawer> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: HermesTheme.surfaceLight,
+                    color: context.hermes.surfaceLight,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: HermesTheme.borderSubtle),
+                    border: Border.all(color: context.hermes.borderSubtle),
                   ),
-                  child: const Icon(Icons.dashboard_customize_outlined, size: 18, color: HermesTheme.accent),
+                  child: Icon(Icons.dashboard_customize_outlined, size: 18, color: context.hermes.accent),
                 ),
-                title: const Text('项目与特工任务看板',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
-                subtitle: const Text('多特工流水线 · 待办与已完成',
-                    style: TextStyle(fontSize: 10.5, color: HermesTheme.textDim)),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 18, color: HermesTheme.textDim),
+                title: Text('项目与特工任务看板',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
+                subtitle: Text('多特工流水线 · 待办与已完成',
+                    style: TextStyle(fontSize: 10.5, color: context.hermes.textDim)),
+                trailing: Icon(Icons.chevron_right_rounded, size: 18, color: context.hermes.textDim),
                 onTap: () {
                   if (!widget.embedded) Navigator.of(context).pop();
                   Navigator.of(context).push(
@@ -892,9 +892,9 @@ class _SessionDrawerState extends State<SessionDrawer> {
 
             // 抽屉底部：统一系统设置与控制中枢入口
             Container(
-              decoration: const BoxDecoration(
-                color: HermesTheme.surface,
-                border: Border(top: BorderSide(color: HermesTheme.border)),
+              decoration: BoxDecoration(
+                color: context.hermes.surface,
+                border: Border(top: BorderSide(color: context.hermes.border)),
               ),
               child: ListTile(
                 dense: true,
@@ -904,22 +904,22 @@ class _SessionDrawerState extends State<SessionDrawer> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: HermesTheme.surfaceLight,
+                    color: context.hermes.surfaceLight,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: HermesTheme.borderSubtle),
+                    border: Border.all(color: context.hermes.borderSubtle),
                   ),
-                  child: const Icon(Icons.settings_rounded,
-                      size: 18, color: HermesTheme.primaryLight),
+                  child: Icon(Icons.settings_rounded,
+                      size: 18, color: context.hermes.primaryLight),
                 ),
-                title: const Text('系统设置与控制中枢',
+                title: Text('系统设置与控制中枢',
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: HermesTheme.textMain)),
-                subtitle: const Text('网关集群 · 特工管控 · 固件版本',
-                    style: TextStyle(fontSize: 10.5, color: HermesTheme.textDim)),
-                trailing: const Icon(Icons.chevron_right_rounded,
-                    size: 18, color: HermesTheme.textDim),
+                        color: context.hermes.textMain)),
+                subtitle: Text('网关集群 · 特工管控 · 固件版本',
+                    style: TextStyle(fontSize: 10.5, color: context.hermes.textDim)),
+                trailing: Icon(Icons.chevron_right_rounded,
+                    size: 18, color: context.hermes.textDim),
                 onTap: () {
                   if (!widget.embedded) Navigator.of(context).pop();
                   Navigator.of(context).push(
@@ -936,10 +936,10 @@ class _SessionDrawerState extends State<SessionDrawer> {
         ),
     );
     return widget.embedded
-        ? Material(color: HermesTheme.background, child: content)
+        ? Material(color: context.hermes.background, child: content)
         : Drawer(
             semanticLabel: '会话历史',
-            backgroundColor: HermesTheme.background,
+            backgroundColor: context.hermes.background,
             child: content,
           );
   }

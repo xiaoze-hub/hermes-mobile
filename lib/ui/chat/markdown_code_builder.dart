@@ -78,53 +78,53 @@ class HermesRichMarkdownView extends StatelessWidget {
 
     final segments = _parseSegments(data);
     final styleSheet = MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-      p: const TextStyle(
+      p: TextStyle(
         fontSize: 15.5,
-        color: HermesTheme.textMain,
+        color: context.hermes.textMain,
         height: 1.62,
       ),
       blockSpacing: 12,
       tableColumnWidth: const FixedColumnWidth(148),
       tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      h1: const TextStyle(
+      h1: TextStyle(
         fontSize: 21,
         fontWeight: FontWeight.bold,
-        color: HermesTheme.textMain,
+        color: context.hermes.textMain,
         height: 1.4,
       ),
-      h2: const TextStyle(
+      h2: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.bold,
-        color: HermesTheme.textMain,
+        color: context.hermes.textMain,
         height: 1.4,
       ),
-      h3: const TextStyle(
+      h3: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.bold,
-        color: HermesTheme.textMain,
+        color: context.hermes.textMain,
         height: 1.4,
       ),
-      listBullet: const TextStyle(
+      listBullet: TextStyle(
         fontSize: 14,
-        color: HermesTheme.accent,
+        color: context.hermes.accent,
       ),
       blockquoteDecoration: BoxDecoration(
-        color: HermesTheme.surface.withOpacity(0.6),
+        color: context.hermes.surface.withOpacity(0.6),
         borderRadius: BorderRadius.circular(6),
-        border: const Border(
-          left: BorderSide(color: HermesTheme.primaryLight, width: 3),
+        border: Border(
+          left: BorderSide(color: context.hermes.primaryLight, width: 3),
         ),
       ),
-      code: const TextStyle(
+      code: TextStyle(
         fontFamily: 'monospace',
-        backgroundColor: HermesTheme.surfaceLight,
+        backgroundColor: context.hermes.surfaceLight,
         fontSize: 12.5,
-        color: HermesTheme.accent,
+        color: context.hermes.accent,
       ),
       codeblockDecoration: BoxDecoration(
-        color: HermesTheme.surface,
+        color: context.hermes.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: HermesTheme.borderSubtle),
+        border: Border.all(color: context.hermes.borderSubtle),
       ),
     );
 
@@ -217,15 +217,16 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
     });
   }
 
-  static const _codeStyle = TextStyle(
-    fontFamily: 'monospace',
-    fontSize: 13,
-    color: HermesTheme.textMain,
-    height: 1.5,
-  );
-
-  Widget _code({required bool wrap}) {
-    final text = SelectableText(widget.code, style: _codeStyle);
+  Widget _code(BuildContext context, {required bool wrap}) {
+    final text = SelectableText(
+      widget.code,
+      style: TextStyle(
+        fontFamily: 'monospace',
+        fontSize: 13,
+        color: context.hermes.textMain,
+        height: 1.5,
+      ),
+    );
     if (wrap) return Padding(padding: const EdgeInsets.all(12), child: text);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -262,7 +263,7 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(4),
-              child: _code(wrap: wrap),
+              child: _code(context, wrap: wrap),
             ),
           ),
         ),
@@ -276,9 +277,9 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: HermesTheme.surface,
+        color: context.hermes.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: HermesTheme.borderSubtle),
+        border: Border.all(color: context.hermes.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,7 +293,7 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
                     language,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: HermesTheme.textMuted, fontSize: 12),
+                    style: TextStyle(color: context.hermes.textMuted, fontSize: 12),
                   ),
                 ),
                 IconButton(
@@ -326,7 +327,7 @@ class _InteractiveCodeBlockCardState extends State<_InteractiveCodeBlockCard> {
             ),
           ),
           const Divider(),
-          _code(wrap: _wrapCode),
+          _code(context, wrap: _wrapCode),
         ],
       ),
     );
@@ -375,10 +376,10 @@ class _StreamingPulseIndicatorState extends State<StreamingPulseIndicator>
             height: 7,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: HermesTheme.accent,
+              color: context.hermes.accent,
               boxShadow: [
                 BoxShadow(
-                  color: HermesTheme.accent.withOpacity(0.5),
+                  color: context.hermes.accent.withOpacity(0.5),
                   blurRadius: 6,
                   spreadRadius: 1,
                 ),
@@ -386,11 +387,11 @@ class _StreamingPulseIndicatorState extends State<StreamingPulseIndicator>
             ),
           ),
           const SizedBox(width: 6),
-          const Text(
+          Text(
             'Hermes 正在实时生成...',
             style: TextStyle(
               fontSize: 11,
-              color: HermesTheme.accent,
+              color: context.hermes.accent,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -445,7 +446,7 @@ class _ChatShimmerSkeletonState extends State<ChatShimmerSkeleton>
               height: 30,
               margin: const EdgeInsets.only(right: 10),
               decoration: BoxDecoration(
-                color: HermesTheme.surfaceLight,
+                color: context.hermes.surfaceLight,
                 borderRadius: BorderRadius.circular(9),
               ),
             ),
@@ -457,10 +458,10 @@ class _ChatShimmerSkeletonState extends State<ChatShimmerSkeleton>
                 height: height,
                 decoration: BoxDecoration(
                   color: isUser
-                      ? HermesTheme.primary.withOpacity(0.18)
-                      : HermesTheme.surfaceElevated,
+                      ? context.hermes.primary.withOpacity(0.18)
+                      : context.hermes.surfaceElevated,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: HermesTheme.borderSubtle),
+                  border: Border.all(color: context.hermes.borderSubtle),
                 ),
               ),
             ),
@@ -471,7 +472,7 @@ class _ChatShimmerSkeletonState extends State<ChatShimmerSkeleton>
               height: 30,
               margin: const EdgeInsets.only(left: 10),
               decoration: BoxDecoration(
-                color: HermesTheme.surfaceLight,
+                color: context.hermes.surfaceLight,
                 borderRadius: BorderRadius.circular(9),
               ),
             ),

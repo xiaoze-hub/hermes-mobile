@@ -103,10 +103,10 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: HermesTheme.surface,
+      backgroundColor: context.hermes.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: HermesTheme.borderSubtle, width: 1.2),
+        side: BorderSide(color: context.hermes.borderSubtle, width: 1.2),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -121,25 +121,25 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: HermesTheme.primary.withOpacity(0.15),
+                      color: context.hermes.primary.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.settings_ethernet_rounded, color: HermesTheme.primary, size: 18),
+                    child: Icon(Icons.settings_ethernet_rounded, color: context.hermes.primary, size: 18),
                   ),
                   const SizedBox(width: 10),
-                  const Text(
+                  Text(
                     "远程 Linux 网关中控配置",
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.hermes.textMain),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18, color: HermesTheme.textDim),
+                    icon: Icon(Icons.close_rounded, size: 18, color: context.hermes.textDim),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              const Text("Linux 服务器网关地址 (带端口 9119)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: HermesTheme.textMuted)),
+              Text("Linux 服务器网关地址 (带端口 9119)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.hermes.textMuted)),
               const SizedBox(height: 6),
               TextField(
                 controller: _urlController,
@@ -150,7 +150,7 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text("安全认证 Token (可选)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: HermesTheme.textMuted)),
+              Text("安全认证 Token (可选)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.hermes.textMuted)),
               const SizedBox(height: 6),
               TextField(
                 controller: _tokenController,
@@ -166,17 +166,17 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: _testSuccess ? HermesTheme.accent.withOpacity(0.12) : HermesTheme.danger.withOpacity(0.12),
+                    color: _testSuccess ? context.hermes.accent.withOpacity(0.12) : context.hermes.danger.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: _testSuccess ? HermesTheme.accent.withOpacity(0.3) : HermesTheme.danger.withOpacity(0.3),
+                      color: _testSuccess ? context.hermes.accent.withOpacity(0.3) : context.hermes.danger.withOpacity(0.3),
                     ),
                   ),
                   child: Text(
                     _testMessage!,
                     style: TextStyle(
                       fontSize: 12,
-                      color: _testSuccess ? HermesTheme.accent : HermesTheme.danger,
+                      color: _testSuccess ? context.hermes.accent : context.hermes.danger,
                     ),
                   ),
                 ),
@@ -191,15 +191,15 @@ class _GatewaySettingsDialogState extends State<GatewaySettingsDialog> {
                         : const Icon(Icons.network_check_rounded, size: 15),
                     label: const Text("探测连通性", style: TextStyle(fontSize: 12)),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: HermesTheme.textMuted,
-                      side: const BorderSide(color: HermesTheme.borderSubtle),
+                      foregroundColor: context.hermes.textMuted,
+                      side: BorderSide(color: context.hermes.borderSubtle),
                     ),
                   ),
                   const Spacer(),
                   FilledButton(
                     onPressed: _save,
                     style: FilledButton.styleFrom(
-                      backgroundColor: HermesTheme.primary,
+                      backgroundColor: context.hermes.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     child: const Text("保存并重连", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),

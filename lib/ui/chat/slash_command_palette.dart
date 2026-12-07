@@ -109,9 +109,9 @@ class SlashCommandPalette extends StatelessWidget {
       constraints: const BoxConstraints(maxHeight: 220),
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       decoration: BoxDecoration(
-        color: HermesTheme.surface,
+        color: context.hermes.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: HermesTheme.primary.withOpacity(0.5), width: 1.2),
+        border: Border.all(color: context.hermes.primary.withOpacity(0.5), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.4),
@@ -127,21 +127,21 @@ class SlashCommandPalette extends StatelessWidget {
           // 标题微栏
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: const BoxDecoration(
-              color: HermesTheme.surfaceLight,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+            decoration: BoxDecoration(
+              color: context.hermes.surfaceLight,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.terminal_rounded, size: 13, color: HermesTheme.accent),
-                SizedBox(width: 6),
+                Icon(Icons.terminal_rounded, size: 13, color: context.hermes.accent),
+                const SizedBox(width: 6),
                 Text(
                   'DESKTOP SLASH COMMAND PALETTE',
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: HermesTheme.primaryLight,
+                    color: context.hermes.primaryLight,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -156,30 +156,30 @@ class SlashCommandPalette extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 4),
               itemCount: filtered.length,
               separatorBuilder: (_, __) =>
-                  const Divider(color: HermesTheme.borderSubtle, height: 1),
+                  Divider(color: context.hermes.borderSubtle, height: 1),
               itemBuilder: (ctx, idx) {
                 final item = filtered[idx];
                 return ListTile(
                   dense: true,
                   visualDensity: VisualDensity.compact,
-                  leading: Icon(item.icon, size: 16, color: HermesTheme.accent),
+                  leading: Icon(item.icon, size: 16, color: context.hermes.accent),
                   title: Row(
                     children: [
                       Text(
                         item.slash,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: HermesTheme.primaryLight,
+                          color: context.hermes.primaryLight,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         item.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: HermesTheme.textMain,
+                          color: context.hermes.textMain,
                         ),
                       ),
                     ],
@@ -188,9 +188,9 @@ class SlashCommandPalette extends StatelessWidget {
                     item.description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
-                      color: HermesTheme.textDim,
+                      color: context.hermes.textDim,
                     ),
                   ),
                   onTap: () => onSelect(item),

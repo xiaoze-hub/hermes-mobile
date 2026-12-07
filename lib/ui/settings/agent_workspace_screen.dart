@@ -143,14 +143,14 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          backgroundColor: HermesTheme.surfaceElevated,
+          backgroundColor: context.hermes.surfaceElevated,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             existing == null ? '新增长期记忆条目' : '编辑长期记忆条目',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: HermesTheme.textMain,
+              color: context.hermes.textMain,
             ),
           ),
           content: SingleChildScrollView(
@@ -158,9 +158,9 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '存储目标文件',
-                  style: TextStyle(fontSize: 12, color: HermesTheme.textMuted),
+                  style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -171,12 +171,12 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                         selected: selectedTarget == 'memory',
                         onSelected: (_) =>
                             setModalState(() => selectedTarget = 'memory'),
-                        selectedColor: HermesTheme.primary.withOpacity(0.25),
+                        selectedColor: context.hermes.primary.withOpacity(0.25),
                         labelStyle: TextStyle(
                           fontSize: 11.5,
                           color: selectedTarget == 'memory'
-                              ? HermesTheme.primaryLight
-                              : HermesTheme.textMuted,
+                              ? context.hermes.primaryLight
+                              : context.hermes.textMuted,
                         ),
                       ),
                     ),
@@ -187,12 +187,12 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                         selected: selectedTarget == 'user',
                         onSelected: (_) =>
                             setModalState(() => selectedTarget = 'user'),
-                        selectedColor: HermesTheme.accent.withOpacity(0.2),
+                        selectedColor: context.hermes.accent.withOpacity(0.2),
                         labelStyle: TextStyle(
                           fontSize: 11.5,
                           color: selectedTarget == 'user'
-                              ? HermesTheme.accent
-                              : HermesTheme.textMuted,
+                              ? context.hermes.accent
+                              : context.hermes.textMuted,
                         ),
                       ),
                     ),
@@ -204,7 +204,7 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                   autofocus: true,
                   minLines: 3,
                   maxLines: 6,
-                  style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                  style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                   decoration: const InputDecoration(
                     labelText: '记忆内容',
                     hintText: '如: 生产数据库运行在 10.0.1.15:5432，备份目录为 /data/backup...',
@@ -220,7 +220,7 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+              style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
               child: const Text('保存并同步'),
             ),
           ],
@@ -330,22 +330,22 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
     final form = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('新增定时计划任务', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        title: Text('新增定时计划任务', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: name,
-                style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                 decoration: const InputDecoration(labelText: '任务名称', hintText: '如: 每日早报 / 容器巡检'),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: schedule,
-                style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                 decoration: const InputDecoration(
                   labelText: 'Cron 表达式',
                   helperText: '标准 5 段式，如 0 9 * * *（每天 09:00）',
@@ -356,7 +356,7 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                 controller: prompt,
                 minLines: 2,
                 maxLines: 4,
-                style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                 decoration: const InputDecoration(labelText: '交给 Hermes 执行的指令', hintText: '具体的自动化巡检提示词'),
               ),
             ],
@@ -366,7 +366,7 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
             child: const Text('创建任务'),
           ),
         ],
@@ -402,9 +402,9 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       appBar: AppBar(
-        title: const Text('Agent 特工工作台', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        title: Text('Agent 特工工作台', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         actions: [
           IconButton(
             onPressed: _busy ? null : _refresh,
@@ -416,10 +416,10 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
           controller: _tabs,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          indicatorColor: HermesTheme.primary,
+          indicatorColor: context.hermes.primary,
           indicatorWeight: 2.5,
-          labelColor: HermesTheme.primaryLight,
-          unselectedLabelColor: HermesTheme.textDim,
+          labelColor: context.hermes.primaryLight,
+          unselectedLabelColor: context.hermes.textDim,
           labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
           tabs: const [
             Tab(text: '工具箱 & MCP'),
@@ -438,20 +438,20 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
               margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: HermesTheme.warning.withOpacity(0.1),
+                color: context.hermes.warning.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: HermesTheme.warning.withOpacity(0.3)),
+                border: Border.all(color: context.hermes.warning.withOpacity(0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded,
-                      size: 16, color: HermesTheme.warning),
+                  Icon(Icons.info_outline_rounded,
+                      size: 16, color: context.hermes.warning),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _error!,
-                      style: const TextStyle(
-                          fontSize: 11.5, color: HermesTheme.textMuted),
+                      style: TextStyle(
+                          fontSize: 11.5, color: context.hermes.textMuted),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -482,9 +482,9 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('工具与 MCP 协议扩展', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        Text('工具与 MCP 协议扩展', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         const SizedBox(height: 4),
-        const Text('开关将即时生效，调整特工拥有的环境感知与指令执行权限。', style: TextStyle(fontSize: 11.5, color: HermesTheme.textDim)),
+        Text('开关将即时生效，调整特工拥有的环境感知与指令执行权限。', style: TextStyle(fontSize: 11.5, color: context.hermes.textDim)),
         const SizedBox(height: 14),
         ..._toolsets.map((row) {
           final enabled = row['enabled'] == true || row['is_enabled'] == true;
@@ -497,22 +497,22 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: HermesTheme.surface,
+              color: context.hermes.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: enabled ? HermesTheme.primary.withOpacity(0.3) : HermesTheme.borderSubtle),
+              border: Border.all(color: enabled ? context.hermes.primary.withOpacity(0.3) : context.hermes.borderSubtle),
             ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: enabled ? HermesTheme.primary.withOpacity(0.15) : HermesTheme.surfaceLight,
+                    color: enabled ? context.hermes.primary.withOpacity(0.15) : context.hermes.surfaceLight,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     Icons.construction_rounded,
                     size: 18,
-                    color: enabled ? HermesTheme.accent : HermesTheme.textDim,
+                    color: enabled ? context.hermes.accent : context.hermes.textDim,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -520,11 +520,11 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+                      Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
                       const SizedBox(height: 2),
                       Text(
                         tools,
-                        style: const TextStyle(fontSize: 11, color: HermesTheme.textDim),
+                        style: TextStyle(fontSize: 11, color: context.hermes.textDim),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -533,7 +533,7 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                 ),
                 Switch(
                   value: enabled,
-                  activeColor: HermesTheme.accent,
+                  activeColor: context.hermes.accent,
                   onChanged: _busy ? null : (val) => _configureTool(row, val),
                 ),
               ],
@@ -551,23 +551,23 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('技能市场与生态发现', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        Text('技能市场与生态发现', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
-            color: HermesTheme.surface,
+            color: context.hermes.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: HermesTheme.borderSubtle),
+            border: Border.all(color: context.hermes.borderSubtle),
           ),
           child: Row(
             children: [
               const SizedBox(width: 12),
-              const Icon(Icons.search_rounded, size: 18, color: HermesTheme.textDim),
+              Icon(Icons.search_rounded, size: 18, color: context.hermes.textDim),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _skillQuery,
-                  style: const TextStyle(fontSize: 13, color: HermesTheme.textMain),
+                  style: TextStyle(fontSize: 13, color: context.hermes.textMain),
                   decoration: const InputDecoration(
                     hintText: '搜索技能 (如: docker, git, sql, devops)...',
                     border: InputBorder.none,
@@ -578,7 +578,7 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18, color: HermesTheme.accent),
+                icon: Icon(Icons.arrow_forward_rounded, size: 18, color: context.hermes.accent),
                 onPressed: () => _searchSkills(),
               ),
             ],
@@ -586,15 +586,15 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
         ),
         const SizedBox(height: 16),
         if (results is List && results.isNotEmpty) ...[
-          const Text('搜索结果', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: HermesTheme.primaryLight)),
+          Text('搜索结果', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.hermes.primaryLight)),
           const SizedBox(height: 8),
           ...results.whereType<Map>().map((item) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: HermesTheme.surface,
+                  color: context.hermes.surface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: HermesTheme.borderSubtle),
+                  border: Border.all(color: context.hermes.borderSubtle),
                 ),
                 child: Row(
                   children: [
@@ -602,15 +602,15 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text((item['name'] ?? item['title'] ?? '技能').toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+                          Text((item['name'] ?? item['title'] ?? '技能').toString(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
                           const SizedBox(height: 2),
-                          Text((item['description'] ?? '').toString(), style: const TextStyle(fontSize: 11, color: HermesTheme.textDim), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          Text((item['description'] ?? '').toString(), style: TextStyle(fontSize: 11, color: context.hermes.textDim), maxLines: 2, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),
                     IconButton(
                       tooltip: '安装技能',
-                      icon: const Icon(Icons.download_rounded, size: 18, color: HermesTheme.accent),
+                      icon: Icon(Icons.download_rounded, size: 18, color: context.hermes.accent),
                       onPressed: () {
                         _skillQuery.text = (item['name'] ?? item['id'] ?? '').toString();
                         _searchSkills(install: true);
@@ -621,26 +621,26 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
               )),
         ],
         if (installed is Map && installed.isNotEmpty) ...[
-          const Text('已安装技能包', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+          Text('已安装技能包', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
           const SizedBox(height: 8),
           ...installed.entries.expand((entry) => (entry.value is List ? entry.value as List : const []).map((name) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: HermesTheme.surface,
+                  color: context.hermes.surface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: HermesTheme.borderSubtle),
+                  border: Border.all(color: context.hermes.borderSubtle),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.bolt_rounded, size: 18, color: HermesTheme.warning),
+                    Icon(Icons.bolt_rounded, size: 18, color: context.hermes.warning),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name.toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-                          Text('来源: ${entry.key}', style: const TextStyle(fontSize: 10.5, color: HermesTheme.textDim)),
+                          Text(name.toString(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
+                          Text('来源: ${entry.key}', style: TextStyle(fontSize: 10.5, color: context.hermes.textDim)),
                         ],
                       ),
                     ),
@@ -659,20 +659,20 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Linux 定时任务 (Cron)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
-                  SizedBox(height: 2),
-                  Text('无人值守后台自动化，支持执行结果 Webhook 推送。', style: TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+                  Text('Linux 定时任务 (Cron)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
+                  const SizedBox(height: 2),
+                  Text('无人值守后台自动化，支持执行结果 Webhook 推送。', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
                 ],
               ),
             ),
             FilledButton.icon(
               onPressed: _addCron,
               style: FilledButton.styleFrom(
-                backgroundColor: HermesTheme.primary,
+                backgroundColor: context.hermes.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.add_rounded, size: 16),
@@ -690,9 +690,9 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: HermesTheme.surface,
+              color: context.hermes.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: HermesTheme.borderSubtle),
+              border: Border.all(color: context.hermes.borderSubtle),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,30 +702,30 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                     Icon(
                       paused ? Icons.pause_circle_outline_rounded : Icons.schedule_rounded,
                       size: 18,
-                      color: paused ? HermesTheme.warning : HermesTheme.accent,
+                      color: paused ? context.hermes.warning : context.hermes.accent,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         (job['name'] ?? '未命名任务').toString(),
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: HermesTheme.textMain),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.hermes.textMain),
                       ),
                     ),
                     PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_horiz_rounded, size: 18, color: HermesTheme.textDim),
-                      color: HermesTheme.surfaceElevated,
+                      icon: Icon(Icons.more_horiz_rounded, size: 18, color: context.hermes.textDim),
+                      color: context.hermes.surfaceElevated,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       onSelected: (action) => _cronAction(action, id),
                       itemBuilder: (_) => [
                         PopupMenuItem(
                           value: paused ? 'resume' : 'pause',
                           height: 36,
-                          child: Text(paused ? '恢复执行' : '暂停计划', style: const TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                          child: Text(paused ? '恢复执行' : '暂停计划', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'remove',
                           height: 36,
-                          child: Text('删除任务', style: TextStyle(fontSize: 13, color: HermesTheme.danger)),
+                          child: Text('删除任务', style: TextStyle(fontSize: 13, color: context.hermes.danger)),
                         ),
                       ],
                     ),
@@ -735,25 +735,25 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: HermesTheme.surfaceLight,
+                    color: context.hermes.surfaceLight,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     '计划表达式: ${job['schedule'] ?? '无计划'}',
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: HermesTheme.primaryLight),
+                    style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: context.hermes.primaryLight),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   '指令: ${job['prompt_preview'] ?? job['prompt'] ?? '无提示词'}',
-                  style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted),
+                  style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '下次执行时间: ${job['next_run_at'] ?? '计算中...'}',
-                  style: const TextStyle(fontSize: 10.5, color: HermesTheme.textDim),
+                  style: TextStyle(fontSize: 10.5, color: context.hermes.textDim),
                 ),
               ],
             ),
@@ -772,15 +772,15 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('会话上下文深度透视', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+        Text('会话上下文深度透视', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
         const SizedBox(height: 12),
         if (max > 0)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: HermesTheme.surface,
+              color: context.hermes.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: HermesTheme.borderSubtle),
+              border: Border.all(color: context.hermes.borderSubtle),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -788,42 +788,42 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('${percent.toStringAsFixed(1)}% 容量已占用', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
-                    Text('${_context['model'] ?? ''}', style: const TextStyle(fontSize: 12, color: HermesTheme.primaryLight)),
+                    Text('${percent.toStringAsFixed(1)}% 容量已占用', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
+                    Text('${_context['model'] ?? ''}', style: TextStyle(fontSize: 12, color: context.hermes.primaryLight)),
                   ],
                 ),
                 const SizedBox(height: 10),
                 LinearProgressIndicator(
                   value: (percent / 100).clamp(0, 1),
-                  backgroundColor: HermesTheme.surfaceLight,
-                  color: percent > 80 ? HermesTheme.danger : HermesTheme.accent,
+                  backgroundColor: context.hermes.surfaceLight,
+                  color: percent > 80 ? context.hermes.danger : context.hermes.accent,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   '当前占用: ${used.toStringAsFixed(0)} / ${max.toStringAsFixed(0)} Tokens',
-                  style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted, fontFamily: 'monospace'),
+                  style: TextStyle(fontSize: 12, color: context.hermes.textMuted, fontFamily: 'monospace'),
                 ),
               ],
             ),
           ),
         const SizedBox(height: 14),
         if (categories is List) ...[
-          const Text('Token 构成明细', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+          Text('Token 构成明细', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
           const SizedBox(height: 8),
           ...categories.whereType<Map>().map((row) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: HermesTheme.surface,
+                  color: context.hermes.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: HermesTheme.borderSubtle),
+                  border: Border.all(color: context.hermes.borderSubtle),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text((row['label'] ?? row['name'] ?? '分类').toString(), style: const TextStyle(fontSize: 13, color: HermesTheme.textMain)),
-                    Text('${row['tokens'] ?? row['count'] ?? ''} Tokens', style: const TextStyle(fontSize: 12, color: HermesTheme.textDim, fontFamily: 'monospace')),
+                    Text((row['label'] ?? row['name'] ?? '分类').toString(), style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
+                    Text('${row['tokens'] ?? row['count'] ?? ''} Tokens', style: TextStyle(fontSize: 12, color: context.hermes.textDim, fontFamily: 'monospace')),
                   ],
                 ),
               )),
@@ -843,7 +843,7 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -851,17 +851,17 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                       style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: HermesTheme.textMain)),
-                  SizedBox(height: 2),
+                          color: context.hermes.textMain)),
+                  const SizedBox(height: 2),
                   Text('可视化管理 MEMORY.md (环境认知) 与 USER.md (个人偏好)',
-                      style: TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+                      style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
                 ],
               ),
             ),
             FilledButton.icon(
               onPressed: () => _addOrEditMemory(),
               style: FilledButton.styleFrom(
-                backgroundColor: HermesTheme.primary,
+                backgroundColor: context.hermes.primary,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
               ),
@@ -900,16 +900,16 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
         ...filtered.map((item) {
           final isUser = (item['target'] ?? 'memory') == 'user';
           final badgeColor =
-              isUser ? HermesTheme.accent : HermesTheme.primaryLight;
+              isUser ? context.hermes.accent : context.hermes.primaryLight;
           final badgeLabel = isUser ? 'USER.md · 用户画像' : 'MEMORY.md · 环境经验';
 
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: HermesTheme.surface,
+              color: context.hermes.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: HermesTheme.borderSubtle),
+              border: Border.all(color: context.hermes.borderSubtle),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -947,15 +947,15 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                     ),
                     const Spacer(),
                     IconButton(
-                      icon: const Icon(Icons.edit_outlined,
-                          size: 16, color: HermesTheme.textMuted),
+                      icon: Icon(Icons.edit_outlined,
+                          size: 16, color: context.hermes.textMuted),
                       visualDensity: VisualDensity.compact,
                       tooltip: '编辑条目',
                       onPressed: () => _addOrEditMemory(existing: item),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded,
-                          size: 16, color: HermesTheme.danger),
+                      icon: Icon(Icons.delete_outline_rounded,
+                          size: 16, color: context.hermes.danger),
                       visualDensity: VisualDensity.compact,
                       tooltip: '删除条目',
                       onPressed: () => _deleteMemory(item),
@@ -965,9 +965,9 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
                 const SizedBox(height: 8),
                 SelectableText(
                   (item['content'] ?? '').toString(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: HermesTheme.textMain,
+                    color: context.hermes.textMain,
                     height: 1.45,
                   ),
                 ),
@@ -981,6 +981,6 @@ class _AgentWorkspaceScreenState extends State<AgentWorkspaceScreen> with Single
 
   Widget _empty(String text) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
-        child: Center(child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: HermesTheme.textDim, fontSize: 13))),
+        child: Center(child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: context.hermes.textDim, fontSize: 13))),
       );
 }

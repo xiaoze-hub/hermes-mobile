@@ -392,18 +392,18 @@ class _ChatScreenState extends State<ChatScreen> {
     final requestedTitle = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('重命名当前会话',
+        title: Text('重命名当前会话',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: HermesTheme.textMain)),
+                color: context.hermes.textMain)),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 80,
-          style: const TextStyle(color: HermesTheme.textMain),
+          style: TextStyle(color: context.hermes.textMain),
           textInputAction: TextInputAction.done,
           decoration: const InputDecoration(
             labelText: '会话标题',
@@ -419,7 +419,7 @@ class _ChatScreenState extends State<ChatScreen> {
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.primary),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.primary),
             child: const Text('保存修改'),
           ),
         ],
@@ -522,16 +522,16 @@ class _ChatScreenState extends State<ChatScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HermesTheme.surfaceElevated,
+        backgroundColor: context.hermes.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('清空当前对话',
+        title: Text('清空当前对话',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: HermesTheme.textMain)),
-        content: const Text(
+                color: context.hermes.textMain)),
+        content: Text(
             '确定清空当前对话中的所有消息吗？\n（此操作只清理当前展示界面，不会删除服务端会话记录）',
-            style: TextStyle(fontSize: 13, color: HermesTheme.textMuted)),
+            style: TextStyle(fontSize: 13, color: context.hermes.textMuted)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -539,7 +539,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: HermesTheme.danger),
+            style: FilledButton.styleFrom(backgroundColor: context.hermes.danger),
             child: const Text('确认清空'),
           ),
         ],
@@ -875,7 +875,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: HermesTheme.surfaceElevated,
+      backgroundColor: context.hermes.surfaceElevated,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -892,7 +892,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   height: 4,
                   margin: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: HermesTheme.borderSubtle,
+                    color: context.hermes.borderSubtle,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -901,24 +901,24 @@ class _ChatScreenState extends State<ChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.hub_rounded,
-                        color: HermesTheme.textMuted, size: 20),
+                    Icon(Icons.hub_rounded,
+                        color: context.hermes.textMuted, size: 20),
                     const SizedBox(width: 8),
-                    const Text(
+                    Text(
                       '子智能体与后台任务实时监控舱',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: HermesTheme.textMain,
+                        color: context.hermes.textMain,
                       ),
                     ),
                     const Spacer(),
                     if (_activeTasks.isNotEmpty)
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: HermesTheme.danger,
-                          side: const BorderSide(
-                              color: HermesTheme.danger, width: 0.8),
+                          foregroundColor: context.hermes.danger,
+                          side: BorderSide(
+                              color: context.hermes.danger, width: 0.8),
                           visualDensity: VisualDensity.compact,
                         ),
                         onPressed: () {
@@ -932,14 +932,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ),
               ),
-              const Divider(color: HermesTheme.borderSubtle, height: 16),
+              Divider(color: context.hermes.borderSubtle, height: 16),
               Expanded(
                 child: items.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           '当前会话暂无子智能体或后台进程记录',
                           style: TextStyle(
-                              fontSize: 13, color: HermesTheme.textDim),
+                              fontSize: 13, color: context.hermes.textDim),
                         ),
                       )
                     : ListView.builder(
@@ -950,19 +950,19 @@ class _ChatScreenState extends State<ChatScreen> {
                           final isHighlighted =
                               focusTask != null && task.id == focusTask.id;
                           final statusColor = task.isCompleted
-                              ? HermesTheme.accent
-                              : HermesTheme.textMuted;
+                              ? context.hermes.accent
+                              : context.hermes.textMuted;
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: HermesTheme.surface,
+                              color: context.hermes.surface,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isHighlighted
                                     ? statusColor.withOpacity(0.6)
-                                    : HermesTheme.borderSubtle,
+                                    : context.hermes.borderSubtle,
                                 width: isHighlighted ? 1.3 : 1.0,
                               ),
                             ),
@@ -991,10 +991,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                     Expanded(
                                       child: Text(
                                         task.name,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.bold,
-                                          color: HermesTheme.textMain,
+                                          color: context.hermes.textMain,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -1002,10 +1002,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                     ),
                                     Text(
                                       '耗时 ${task.elapsedFormatted}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'monospace',
                                         fontSize: 11,
-                                        color: HermesTheme.textDim,
+                                        color: context.hermes.textDim,
                                       ),
                                     ),
                                   ],
@@ -1014,9 +1014,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                   const SizedBox(height: 6),
                                   Text(
                                     task.detail,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: HermesTheme.textMuted,
+                                      color: context.hermes.textMuted,
                                     ),
                                   ),
                                 ],
@@ -1026,17 +1026,17 @@ class _ChatScreenState extends State<ChatScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: HermesTheme.background,
+                                      color: context.hermes.background,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                          color: HermesTheme.borderSubtle),
+                                          color: context.hermes.borderSubtle),
                                     ),
                                     child: SelectableText(
                                       task.logs.join('\n'),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'monospace',
                                         fontSize: 11.5,
-                                        color: HermesTheme.textMain,
+                                        color: context.hermes.textMain,
                                         height: 1.4,
                                       ),
                                     ),
@@ -1724,7 +1724,7 @@ class _ChatScreenState extends State<ChatScreen> {
             style: TextStyle(
               fontSize: 12,
               color: delivery == ChatDelivery.notSent
-                  ? HermesTheme.danger : HermesTheme.textMuted,
+                  ? context.hermes.danger : context.hermes.textMuted,
             ),
           ),
         if (message.delivery == ChatDelivery.notSent && message.retryText != null)
@@ -1736,7 +1736,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Padding(
             padding: const EdgeInsetsDirectional.only(start: 6),
             child: Text(time,
-              style: const TextStyle(fontSize: 12, color: HermesTheme.textDim)),
+              style: TextStyle(fontSize: 12, color: context.hermes.textDim)),
           ),
         if (message.content.trim().isNotEmpty) ...[
           IconButton(
@@ -1775,18 +1775,18 @@ class _ChatScreenState extends State<ChatScreen> {
 
     switch (_connectionStatus) {
       case ConnectionStatus.connected:
-        dotColor = HermesTheme.accent;
+        dotColor = context.hermes.accent;
         statusText = _currentModel.isEmpty ? "在线 · 就绪" : _currentModel.split('/').last;
         break;
       case ConnectionStatus.connecting:
       case ConnectionStatus.reconnecting:
-        dotColor = HermesTheme.warning;
+        dotColor = context.hermes.warning;
         statusText = "网关重连中...";
         break;
       case ConnectionStatus.disconnected:
       case ConnectionStatus.error:
       default:
-        dotColor = HermesTheme.danger;
+        dotColor = context.hermes.danger;
         statusText = "网关未就绪";
         break;
     }
@@ -1801,7 +1801,7 @@ class _ChatScreenState extends State<ChatScreen> {
             statusText,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: HermesTheme.textMuted),
+            style: TextStyle(fontSize: 12, color: context.hermes.textMuted),
           ),
         ),
       ],
@@ -1821,12 +1821,12 @@ class _ChatScreenState extends State<ChatScreen> {
       margin: const EdgeInsets.fromLTRB(14, 6, 14, 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: HermesTheme.surfaceElevated,
+        color: context.hermes.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: HermesTheme.warning.withOpacity(0.5), width: 1.2),
+        border: Border.all(color: context.hermes.warning.withOpacity(0.5), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: HermesTheme.warning.withOpacity(0.08),
+            color: context.hermes.warning.withOpacity(0.08),
             blurRadius: 10,
             spreadRadius: 1,
           ),
@@ -1835,13 +1835,13 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.shield_outlined, color: HermesTheme.warning, size: 18),
-              SizedBox(width: 8),
+              Icon(Icons.shield_outlined, color: context.hermes.warning, size: 18),
+              const SizedBox(width: 8),
               Text(
                 '特工操作权限授权确认',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: HermesTheme.textMain),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: context.hermes.textMain),
               ),
             ],
           ),
@@ -1850,16 +1850,16 @@ class _ChatScreenState extends State<ChatScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: HermesTheme.surface,
+              color: context.hermes.surface,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: HermesTheme.borderSubtle),
+              border: Border.all(color: context.hermes.borderSubtle),
             ),
             child: SelectableText(
               command,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 12,
-                color: HermesTheme.textMain,
+                color: context.hermes.textMain,
                 height: 1.4,
               ),
             ),
@@ -1872,8 +1872,8 @@ class _ChatScreenState extends State<ChatScreen> {
               if (choices.contains('once'))
                 FilledButton.tonal(
                   style: FilledButton.styleFrom(
-                    backgroundColor: HermesTheme.accent.withOpacity(0.15),
-                    foregroundColor: HermesTheme.accent,
+                    backgroundColor: context.hermes.accent.withOpacity(0.15),
+                    foregroundColor: context.hermes.accent,
                     visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () => _respondApproval(approval, 'once'),
@@ -1882,8 +1882,8 @@ class _ChatScreenState extends State<ChatScreen> {
               if (choices.contains('session'))
                 FilledButton.tonal(
                   style: FilledButton.styleFrom(
-                    backgroundColor: HermesTheme.primary.withOpacity(0.2),
-                    foregroundColor: HermesTheme.primaryLight,
+                    backgroundColor: context.hermes.primary.withOpacity(0.2),
+                    foregroundColor: context.hermes.primaryLight,
                     visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () => _respondApproval(approval, 'session'),
@@ -1899,8 +1899,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: HermesTheme.danger,
-                  side: const BorderSide(color: HermesTheme.danger, width: 0.8),
+                  foregroundColor: context.hermes.danger,
+                  side: BorderSide(color: context.hermes.danger, width: 0.8),
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: () => _respondApproval(approval, 'deny'),
@@ -1913,7 +1913,7 @@ class _ChatScreenState extends State<ChatScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 '请求 ID: ${requestId.length > 12 ? requestId.substring(0, 12) : requestId}',
-                style: const TextStyle(color: HermesTheme.textDim, fontSize: 10),
+                style: TextStyle(color: context.hermes.textDim, fontSize: 10),
               ),
             ),
         ],
@@ -1973,10 +1973,10 @@ class _ChatScreenState extends State<ChatScreen> {
                       children: [
                         Text(
                           _activeSession?.title ?? 'Hermes 对话',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: HermesTheme.textMain,
+                            color: context.hermes.textMain,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1984,7 +1984,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         const SizedBox(height: 4),
                         Text(
                           '会话 ID: ${_activeSession?.id ?? "未绑定"}',
-                          style: const TextStyle(fontSize: 11, color: HermesTheme.textDim),
+                          style: TextStyle(fontSize: 11, color: context.hermes.textDim),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1993,7 +1993,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   IconButton(
                     tooltip: '重命名',
-                    icon: const Icon(Icons.edit_outlined, size: 18, color: HermesTheme.textMuted),
+                    icon: Icon(Icons.edit_outlined, size: 18, color: context.hermes.textMuted),
                     onPressed: () {
                       Navigator.pop(ctx);
                       _renameCurrentSession();
@@ -2007,30 +2007,30 @@ class _ChatScreenState extends State<ChatScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: HermesTheme.surface,
+                  color: context.hermes.surface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: HermesTheme.borderSubtle),
+                  border: Border.all(color: context.hermes.borderSubtle),
                 ),
                 child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: HermesTheme.accent.withOpacity(0.12),
+                        color: context.hermes.accent.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.auto_awesome_rounded, color: HermesTheme.accent, size: 20),
+                      child: Icon(Icons.auto_awesome_rounded, color: context.hermes.accent, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('当前驱动模型', style: TextStyle(fontSize: 11, color: HermesTheme.textMuted)),
+                          Text('当前驱动模型', style: TextStyle(fontSize: 11, color: context.hermes.textMuted)),
                           const SizedBox(height: 2),
                           Text(
                             _currentModel.isEmpty ? '默认模型' : _currentModel,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: HermesTheme.textMain),
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2039,12 +2039,12 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     FilledButton.tonal(
                       style: FilledButton.styleFrom(
-                        backgroundColor: HermesTheme.surfaceLight,
+                        backgroundColor: context.hermes.surfaceLight,
                         visualDensity: VisualDensity.compact,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('切换', style: TextStyle(fontSize: 12, color: HermesTheme.accent)),
+                      child: Text('切换', style: TextStyle(fontSize: 12, color: context.hermes.accent)),
                     ),
                   ],
                 ),
@@ -2056,9 +2056,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: HermesTheme.surface,
+                    color: context.hermes.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: HermesTheme.borderSubtle),
+                    border: Border.all(color: context.hermes.borderSubtle),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2066,12 +2066,12 @@ class _ChatScreenState extends State<ChatScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.pie_chart_outline_rounded, size: 16, color: HermesTheme.primaryLight),
-                              SizedBox(width: 6),
+                              Icon(Icons.pie_chart_outline_rounded, size: 16, color: context.hermes.primaryLight),
+                              const SizedBox(width: 6),
                               Text('上下文容量深度透视',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
                             ],
                           ),
                           TextButton(
@@ -2083,7 +2083,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 const [],
                               );
                             },
-                            child: const Text('✨ 智能压缩', style: TextStyle(fontSize: 12, color: HermesTheme.accent)),
+                            child: Text('✨ 智能压缩', style: TextStyle(fontSize: 12, color: context.hermes.accent)),
                           ),
                         ],
                       ),
@@ -2112,15 +2112,15 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                         decoration: BoxDecoration(
-                          color: HermesTheme.surface,
+                          color: context.hermes.surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: HermesTheme.borderSubtle),
+                          border: Border.all(color: context.hermes.borderSubtle),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
-                            Icon(Icons.graphic_eq_rounded, color: HermesTheme.textMuted, size: 20),
-                            SizedBox(height: 4),
-                            Text('Live 实时语音', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+                            Icon(Icons.graphic_eq_rounded, color: context.hermes.textMuted, size: 20),
+                            const SizedBox(height: 4),
+                            Text('Live 实时语音', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
                           ],
                         ),
                       ),
@@ -2137,15 +2137,15 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                         decoration: BoxDecoration(
-                          color: HermesTheme.surface,
+                          color: context.hermes.surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: HermesTheme.borderSubtle),
+                          border: Border.all(color: context.hermes.borderSubtle),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
-                            Icon(Icons.dashboard_customize_outlined, color: HermesTheme.accent, size: 20),
-                            SizedBox(height: 4),
-                            Text('项目任务看板', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+                            Icon(Icons.dashboard_customize_outlined, color: context.hermes.accent, size: 20),
+                            const SizedBox(height: 4),
+                            Text('项目任务看板', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
                           ],
                         ),
                       ),
@@ -2162,15 +2162,15 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                         decoration: BoxDecoration(
-                          color: HermesTheme.surface,
+                          color: context.hermes.surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: HermesTheme.borderSubtle),
+                          border: Border.all(color: context.hermes.borderSubtle),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
-                            Icon(Icons.query_stats_rounded, color: HermesTheme.textMuted, size: 20),
-                            SizedBox(height: 4),
-                            Text('算力开销大盘', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: HermesTheme.textMain)),
+                            Icon(Icons.query_stats_rounded, color: context.hermes.textMuted, size: 20),
+                            const SizedBox(height: 4),
+                            Text('算力开销大盘', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMain)),
                           ],
                         ),
                       ),
@@ -2187,11 +2187,11 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: HermesTheme.borderSubtle),
+                        side: BorderSide(color: context.hermes.borderSubtle),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      icon: const Icon(Icons.developer_board_rounded, size: 18, color: HermesTheme.accent),
-                      label: const Text('工作区控制台', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                      icon: Icon(Icons.developer_board_rounded, size: 18, color: context.hermes.accent),
+                      label: Text('工作区控制台', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _scaffoldKey.currentState?.openEndDrawer();
@@ -2203,11 +2203,11 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: HermesTheme.borderSubtle),
+                        side: BorderSide(color: context.hermes.borderSubtle),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      icon: const Icon(Icons.cleaning_services_outlined, size: 18, color: HermesTheme.warning),
-                      label: const Text('清空历史消息', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                      icon: Icon(Icons.cleaning_services_outlined, size: 18, color: context.hermes.warning),
+                      label: Text('清空历史消息', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _clearCurrentMessages();
@@ -2228,7 +2228,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final quickCards = <({IconData icon, Color color, String title, String subtitle, VoidCallback onTap})>[
       (
         icon: Icons.monitor_heart_rounded,
-        color: HermesTheme.accent,
+        color: context.hermes.accent,
         title: '服务器健康巡检',
         subtitle: 'CPU / 内存 / 磁盘 / 负载全景扫描',
         onTap: () => _sendMessageWithAttachments(
@@ -2238,7 +2238,7 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       (
         icon: Icons.layers_rounded,
-        color: HermesTheme.textMuted,
+        color: context.hermes.textMuted,
         title: '容器与服务诊断',
         subtitle: '排查 Docker 容器状态与异常日志',
         onTap: () => _sendMessageWithAttachments(
@@ -2248,14 +2248,14 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       (
         icon: Icons.developer_board_rounded,
-        color: HermesTheme.primaryLight,
+        color: context.hermes.primaryLight,
         title: '工作区控制台',
         subtitle: '浏览远程文件树、终端与产出工件',
         onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
       ),
       (
         icon: Icons.graphic_eq_rounded,
-        color: HermesTheme.textMuted,
+        color: context.hermes.textMuted,
         title: 'Live 实时语音',
         subtitle: '开启全双工拟人语音特工对话',
         onTap: _openLiveVoice,
@@ -2272,27 +2272,27 @@ class _ChatScreenState extends State<ChatScreen> {
               width: 60,
               height: 60,
               decoration: BoxDecoration(
-                gradient: HermesTheme.assistantBubbleGradient,
+                gradient: context.hermes.assistantBubbleGradient,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: HermesTheme.border),
-                boxShadow: const [HermesTheme.primaryGlow],
+                border: Border.all(color: context.hermes.border),
+                boxShadow: [context.hermes.primaryGlow],
               ),
-              child: const Icon(Icons.auto_awesome_rounded,
-                  size: 28, color: HermesTheme.accent),
+              child: Icon(Icons.auto_awesome_rounded,
+                  size: 28, color: context.hermes.accent),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               "Hermes Agent 已就绪",
               style: TextStyle(
-                color: HermesTheme.textMain,
+                color: context.hermes.textMain,
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               "点击下方场景卡片即刻启动，或直接输入指令",
-              style: TextStyle(color: HermesTheme.textDim, fontSize: 12.5),
+              style: TextStyle(color: context.hermes.textDim, fontSize: 12.5),
             ),
             const SizedBox(height: 20),
             LayoutBuilder(
@@ -2335,9 +2335,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     card.subtitle,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: HermesTheme.textMuted,
+                                      color: context.hermes.textMuted,
                                     ),
                                   ),
                                 ],
@@ -2374,7 +2374,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final compact = width < 390;
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: HermesTheme.background,
+      backgroundColor: context.hermes.background,
       appBar: AppBar(
         toolbarHeight: 62,
         leading: IconButton(
@@ -2407,11 +2407,11 @@ class _ChatScreenState extends State<ChatScreen> {
                         _activeSession?.title ?? "Hermes Agent",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: HermesTheme.textMain),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.hermes.textMain),
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: HermesTheme.textDim),
+                    Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: context.hermes.textDim),
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -2423,7 +2423,7 @@ class _ChatScreenState extends State<ChatScreen> {
         actions: [
           // 新建会话按钮
           IconButton(
-            icon: const Icon(Icons.edit_square, size: 19, color: HermesTheme.textMain),
+            icon: Icon(Icons.edit_square, size: 19, color: context.hermes.textMain),
             tooltip: "新建对话",
             onPressed: _createNewSession,
           ),
@@ -2444,8 +2444,8 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           // 会话与控制菜单
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_horiz_rounded, size: 21, color: HermesTheme.textMain),
-            color: HermesTheme.surfaceElevated,
+            icon: Icon(Icons.more_horiz_rounded, size: 21, color: context.hermes.textMain),
+            color: context.hermes.surfaceElevated,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             onSelected: (val) {
               if (val == 'live') {
@@ -2484,15 +2484,15 @@ class _ChatScreenState extends State<ChatScreen> {
             itemBuilder: (context) => [
               if (compact && _activeSession != null)
                 const PopupMenuItem(value: 'workspace', child: Text('工作区')),
-              ...const [
+              ...[
               PopupMenuItem(
                 value: 'live',
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.graphic_eq_rounded, size: 16, color: HermesTheme.textMuted),
-                    SizedBox(width: 10),
-                    Text('Live Mode 实时拟人语音', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                    Icon(Icons.graphic_eq_rounded, size: 16, color: context.hermes.textMuted),
+                    const SizedBox(width: 10),
+                    Text('Live Mode 实时拟人语音', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                   ],
                 ),
               ),
@@ -2501,9 +2501,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.dashboard_customize_outlined, size: 16, color: HermesTheme.accent),
-                    SizedBox(width: 10),
-                    Text('项目与特工任务看板', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                    Icon(Icons.dashboard_customize_outlined, size: 16, color: context.hermes.accent),
+                    const SizedBox(width: 10),
+                    Text('项目与特工任务看板', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                   ],
                 ),
               ),
@@ -2512,25 +2512,25 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.query_stats_rounded, size: 16, color: HermesTheme.textMuted),
-                    SizedBox(width: 10),
-                    Text('Token 用量与开销大盘', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                    Icon(Icons.query_stats_rounded, size: 16, color: context.hermes.textMuted),
+                    const SizedBox(width: 10),
+                    Text('Token 用量与开销大盘', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                   ],
                 ),
               ),
               PopupMenuItem<String>(
                 enabled: false,
                 height: 1,
-                child: Divider(color: HermesTheme.borderSubtle, height: 1),
+                child: Divider(color: context.hermes.borderSubtle, height: 1),
               ),
               PopupMenuItem(
                 value: 'model',
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.auto_awesome_rounded, size: 16, color: HermesTheme.accent),
-                    SizedBox(width: 10),
-                    Text('切换 AI 模型', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                    Icon(Icons.auto_awesome_rounded, size: 16, color: context.hermes.accent),
+                    const SizedBox(width: 10),
+                    Text('切换 AI 模型', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                   ],
                 ),
               ),
@@ -2539,9 +2539,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.edit_outlined, size: 16, color: HermesTheme.textMuted),
-                    SizedBox(width: 10),
-                    Text('重命名当前会话', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                    Icon(Icons.edit_outlined, size: 16, color: context.hermes.textMuted),
+                    const SizedBox(width: 10),
+                    Text('重命名当前会话', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                   ],
                 ),
               ),
@@ -2550,9 +2550,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.file_download_outlined, size: 16, color: HermesTheme.primaryLight),
-                    SizedBox(width: 10),
-                    Text('导出对话 (Markdown)', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                    Icon(Icons.file_download_outlined, size: 16, color: context.hermes.primaryLight),
+                    const SizedBox(width: 10),
+                    Text('导出对话 (Markdown)', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                   ],
                 ),
               ),
@@ -2561,28 +2561,28 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.cleaning_services_outlined, size: 16, color: HermesTheme.warning),
-                    SizedBox(width: 10),
-                    Text('清空当前对话消息', style: TextStyle(fontSize: 13, color: HermesTheme.textMain)),
+                    Icon(Icons.cleaning_services_outlined, size: 16, color: context.hermes.warning),
+                    const SizedBox(width: 10),
+                    Text('清空当前对话消息', style: TextStyle(fontSize: 13, color: context.hermes.textMain)),
                   ],
                 ),
               ),
               PopupMenuItem<String>(
                 enabled: false,
                 height: 1,
-                child: Divider(color: HermesTheme.borderSubtle, height: 1),
+                child: Divider(color: context.hermes.borderSubtle, height: 1),
               ),
               PopupMenuItem(
                 value: 'system_settings',
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.settings_rounded, size: 16, color: HermesTheme.textMuted),
-                    SizedBox(width: 10),
+                    Icon(Icons.settings_rounded, size: 16, color: context.hermes.textMuted),
+                    const SizedBox(width: 10),
                     Text('系统设置与控制中枢',
                         style: TextStyle(
                             fontSize: 13,
-                            color: HermesTheme.textMain)),
+                            color: context.hermes.textMain)),
                   ],
                 ),
               ),
@@ -2652,12 +2652,12 @@ class _ChatScreenState extends State<ChatScreen> {
                 height: 30,
                 margin: const EdgeInsets.only(right: 10, top: 2),
                 decoration: BoxDecoration(
-                  gradient: HermesTheme.assistantBubbleGradient,
+                  gradient: context.hermes.assistantBubbleGradient,
                   borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: HermesTheme.borderSubtle),
+                  border: Border.all(color: context.hermes.borderSubtle),
                 ),
-                child: const Icon(Icons.smart_toy_rounded,
-                    size: 17, color: HermesTheme.primaryLight),
+                child: Icon(Icons.smart_toy_rounded,
+                    size: 17, color: context.hermes.primaryLight),
               ),
             ],
 
@@ -2685,7 +2685,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                         decoration: isUser
                             ? BoxDecoration(
-                                color: HermesTheme.userMessageBackground,
+                                color: context.hermes.userMessageBackground,
                                 borderRadius: BorderRadius.circular(16),
                               )
                             : null,
@@ -2725,23 +2725,23 @@ class _ChatScreenState extends State<ChatScreen> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: Colors.white.withOpacity(0.15),
+                                        color: context.hermes.textMain.withOpacity(0.08),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.attach_file_rounded,
-                                              size: 13, color: Colors.white),
+                                          Icon(Icons.attach_file_rounded,
+                                              size: 13, color: context.hermes.textMain),
                                           const SizedBox(width: 4),
                                           ConstrainedBox(
                                             constraints: const BoxConstraints(
                                                 maxWidth: 160),
                                             child: Text(
                                               name,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                   fontSize: 11.5,
-                                                  color: Colors.white),
+                                                  color: context.hermes.textMain),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
@@ -2756,8 +2756,8 @@ class _ChatScreenState extends State<ChatScreen> {
                             if (isUser)
                               SelectableText(
                                 msg.content,
-                                style: const TextStyle(
-                                    color: HermesTheme.textMain,
+                                style: TextStyle(
+                                    color: context.hermes.textMain,
                                     fontSize: 15,
                                     height: 1.55),
                               )
@@ -2813,8 +2813,8 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.wifi_off_rounded,
-                  size: 36, color: HermesTheme.danger),
+              Icon(Icons.wifi_off_rounded,
+                  size: 36, color: context.hermes.danger),
               const SizedBox(height: 12),
               Text(error, textAlign: TextAlign.center),
               const SizedBox(height: 12),
@@ -2884,8 +2884,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Center(
                       child: Text(dateLabel,
-                          style: const TextStyle(
-                            color: HermesTheme.textDim,
+                          style: TextStyle(
+                            color: context.hermes.textDim,
                             fontSize: 12,
                           )),
                     ),
@@ -2893,7 +2893,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: identical(message, _searchTarget)
-                        ? HermesTheme.primary.withOpacity(.14)
+                        ? context.hermes.primary.withOpacity(.14)
                         : null,
                     borderRadius: BorderRadius.circular(12),
                   ),

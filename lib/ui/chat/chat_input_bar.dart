@@ -268,13 +268,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: HermesTheme.cyan.withOpacity(0.12),
+                    color: context.hermes.cyan.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.camera_alt_rounded, color: HermesTheme.cyan, size: 20),
+                  child: Icon(Icons.camera_alt_rounded, color: context.hermes.cyan, size: 20),
                 ),
-                title: const Text('拍摄照片 (CameraX 原生取景)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-                subtitle: const Text('直接拍照送入特工进行视觉多模态分析', style: TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+                title: Text('拍摄照片 (CameraX 原生取景)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
+                subtitle: Text('直接拍照送入特工进行视觉多模态分析', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
                 onTap: () {
                   Navigator.pop(ctx);
                   _takePhoto();
@@ -284,13 +284,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: HermesTheme.textMuted.withOpacity(0.12),
+                    color: context.hermes.textMuted.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.attach_file_rounded, color: HermesTheme.textMuted, size: 20),
+                  child: Icon(Icons.attach_file_rounded, color: context.hermes.textMuted, size: 20),
                 ),
-                title: const Text('从相册或设备选择文件', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-                subtitle: const Text('支持代码、图片、日志、PDF (最大 15MB)', style: TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+                title: Text('从相册或设备选择文件', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
+                subtitle: Text('支持代码、图片、日志、PDF (最大 15MB)', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
                 onTap: () {
                   Navigator.pop(ctx);
                   _pickFiles();
@@ -301,13 +301,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: HermesTheme.primary.withOpacity(0.15),
+                      color: context.hermes.primary.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.graphic_eq_rounded, color: HermesTheme.primaryLight, size: 20),
+                    child: Icon(Icons.graphic_eq_rounded, color: context.hermes.primaryLight, size: 20),
                   ),
-                  title: const Text('进入 Live Mode 实时语音对话', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-                  subtitle: const Text('低延迟双工对答，像与真人交谈般流利流畅', style: TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+                  title: Text('进入 Live Mode 实时语音对话', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
+                  subtitle: Text('低延迟双工对答，像与真人交谈般流利流畅', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
                   onTap: () {
                     Navigator.pop(ctx);
                     widget.onOpenLiveVoice?.call();
@@ -317,24 +317,24 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: HermesTheme.accent.withOpacity(0.12),
+                    color: context.hermes.accent.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.terminal_rounded, color: HermesTheme.accent, size: 20),
+                  child: Icon(Icons.terminal_rounded, color: context.hermes.accent, size: 20),
                 ),
-                title: const Text('斜杠指令面板 (Slash Commands)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: HermesTheme.textMain)),
-                subtitle: const Text('浏览所有可用命令与快捷工具', style: TextStyle(fontSize: 11, color: HermesTheme.textDim)),
+                title: Text('斜杠指令面板 (Slash Commands)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.hermes.textMain)),
+                subtitle: Text('浏览所有可用命令与快捷工具', style: TextStyle(fontSize: 11, color: context.hermes.textDim)),
                 onTap: () {
                   Navigator.pop(ctx);
                   setState(() => _showSlashPalette = true);
                 },
               ),
-              const Divider(color: HermesTheme.borderSubtle, height: 20),
-              const Align(
+              Divider(color: context.hermes.borderSubtle, height: 20),
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text('快捷运维巡检 (Quick Macros)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: HermesTheme.textMuted)),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: Text('快捷运维巡检 (Quick Macros)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.hermes.textMuted)),
                 ),
               ),
               const SizedBox(height: 6),
@@ -345,10 +345,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   runSpacing: 8,
                   children: _quickMacros.map((macro) => ActionChip(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    backgroundColor: HermesTheme.surfaceLight,
-                    side: const BorderSide(color: HermesTheme.borderSubtle, width: 0.8),
+                    backgroundColor: context.hermes.surfaceLight,
+                    side: BorderSide(color: context.hermes.borderSubtle, width: 0.8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    label: Text(macro['label']!, style: const TextStyle(fontSize: 11.5, color: HermesTheme.textMain)),
+                    label: Text(macro['label']!, style: TextStyle(fontSize: 11.5, color: context.hermes.textMain)),
                     onPressed: () {
                       Navigator.pop(ctx);
                       _applyMacro(macro['cmd']!);
@@ -374,9 +374,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final hasContent = _controller.text.trim().isNotEmpty || _attachments.isNotEmpty;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: HermesTheme.background,
-        border: Border(top: BorderSide(color: HermesTheme.borderSubtle)),
+      decoration: BoxDecoration(
+        color: context.hermes.background,
+        border: Border(top: BorderSide(color: context.hermes.borderSubtle)),
       ),
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: SafeArea(
@@ -409,20 +409,20 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     backgroundColor: _showSlashPalette
-                        ? HermesTheme.primary.withOpacity(0.25)
-                        : HermesTheme.surfaceLight,
+                        ? context.hermes.primary.withOpacity(0.25)
+                        : context.hermes.surfaceLight,
                     side: BorderSide(
-                      color: _showSlashPalette ? HermesTheme.accent : HermesTheme.borderSubtle,
+                      color: _showSlashPalette ? context.hermes.accent : context.hermes.borderSubtle,
                       width: 0.9,
                     ),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    avatar: const Icon(Icons.terminal_rounded, size: 13, color: HermesTheme.accent),
-                    label: const Text(
+                    avatar: Icon(Icons.terminal_rounded, size: 13, color: context.hermes.accent),
+                    label: Text(
                       '[/] 指令面板',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
-                        color: HermesTheme.accent,
+                        color: context.hermes.accent,
                       ),
                     ),
                     onPressed: () {
@@ -438,12 +438,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        backgroundColor: HermesTheme.surfaceLight,
-                        side: const BorderSide(color: HermesTheme.borderSubtle, width: 0.8),
+                        backgroundColor: context.hermes.surfaceLight,
+                        side: BorderSide(color: context.hermes.borderSubtle, width: 0.8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         label: Text(
                           macro['label']!,
-                          style: const TextStyle(fontSize: 10.5, color: HermesTheme.textMuted),
+                          style: TextStyle(fontSize: 10.5, color: context.hermes.textMuted),
                         ),
                         onPressed: widget.isConnected ? () => _applyMacro(macro['cmd']!) : null,
                       ),
@@ -460,25 +460,25 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: HermesTheme.surfaceElevated,
+                  color: context.hermes.surfaceElevated,
                   borderRadius: BorderRadius.circular(12),
-                  border: const Border(
-                    left: BorderSide(color: HermesTheme.accent, width: 3),
+                  border: Border(
+                    left: BorderSide(color: context.hermes.accent, width: 3),
                   ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.format_quote_rounded,
-                        size: 15, color: HermesTheme.accent),
+                    Icon(Icons.format_quote_rounded,
+                        size: 15, color: context.hermes.accent),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         widget.replyQuote!.replaceAll('\n', ' '),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
-                          color: HermesTheme.textMuted,
+                          color: context.hermes.textMuted,
                           height: 1.35,
                         ),
                       ),
@@ -487,10 +487,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     InkWell(
                       onTap: widget.onClearReplyQuote,
                       borderRadius: BorderRadius.circular(8),
-                      child: const Padding(
-                        padding: EdgeInsets.all(2),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
                         child: Icon(Icons.close_rounded,
-                            size: 15, color: HermesTheme.textDim),
+                            size: 15, color: context.hermes.textDim),
                       ),
                     ),
                   ],
@@ -522,9 +522,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: HermesTheme.surfaceLight,
+                          color: context.hermes.surfaceLight,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: HermesTheme.borderSubtle),
+                          border: Border.all(color: context.hermes.borderSubtle),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -543,7 +543,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                               Icon(
                                 file.extension == 'pdf' ? Icons.picture_as_pdf_rounded : Icons.insert_drive_file_rounded,
                                 size: 18,
-                                color: HermesTheme.cyan,
+                                color: context.hermes.cyan,
                               ),
                             const SizedBox(width: 6),
                             ConstrainedBox(
@@ -552,7 +552,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                 file.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: HermesTheme.textMain),
+                                style: TextStyle(fontSize: 11, color: context.hermes.textMain),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -561,7 +561,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                 setState(() => _attachments.removeAt(index));
                                 widget.onDraftAttachmentsChanged?.call(List.unmodifiable(_attachments));
                               },
-                              child: const Icon(Icons.close_rounded, size: 14, color: HermesTheme.textDim),
+                              child: Icon(Icons.close_rounded, size: 14, color: context.hermes.textDim),
                             ),
                           ],
                         ),
@@ -574,10 +574,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
             // 3. 核心悬浮输入岛 (Floating Command Dock)
             Container(
               decoration: BoxDecoration(
-                color: HermesTheme.surfaceGlass,
+                color: context.hermes.surfaceGlass,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: hasContent ? HermesTheme.primary.withOpacity(0.6) : HermesTheme.borderSubtle,
+                  color: hasContent ? context.hermes.primary.withOpacity(0.6) : context.hermes.borderSubtle,
                   width: 1.2,
                 ),
                 boxShadow: const [
@@ -598,12 +598,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       tooltip: '功能菜单与附件',
                       onPressed: widget.isConnected && !_uploading && !_sending ? _showActionSheet : null,
                       icon: _uploading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: HermesTheme.cyan),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: context.hermes.cyan),
                             )
-                          : const Icon(Icons.add_circle_outline_rounded, size: 20, color: HermesTheme.cyan),
+                          : Icon(Icons.add_circle_outline_rounded, size: 20, color: context.hermes.cyan),
                     ),
                   ),
 
@@ -615,13 +615,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       maxLines: 5,
                       minLines: 1,
                       keyboardType: TextInputType.multiline,
-                      style: const TextStyle(fontSize: 15, color: HermesTheme.textMain, height: 1.45),
+                      style: TextStyle(fontSize: 15, color: context.hermes.textMain, height: 1.45),
                       decoration: InputDecoration(
                         filled: false,
                         hintText: widget.isConnected
                             ? '输入消息'
                             : '网关未连接',
-                        hintStyle: const TextStyle(fontSize: 12.5, color: HermesTheme.textDim),
+                        hintStyle: TextStyle(fontSize: 12.5, color: context.hermes.textDim),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -646,7 +646,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         icon: Icon(
                           _listening ? Icons.mic_rounded : Icons.mic_none_rounded,
                           size: 20,
-                          color: _listening ? HermesTheme.warning : HermesTheme.textMuted,
+                          color: _listening ? context.hermes.warning : context.hermes.textMuted,
                         ),
                       ),
                     ),
@@ -665,8 +665,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
                               icon: const Icon(Icons.stop_rounded, size: 18),
                               tooltip: '停止生成',
                               style: IconButton.styleFrom(
-                                backgroundColor: HermesTheme.danger,
-                                foregroundColor: HermesTheme.onPrimary,
+                                backgroundColor: context.hermes.danger,
+                                foregroundColor: context.hermes.onPrimary,
                                 minimumSize: const Size(36, 36),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               ),
@@ -675,18 +675,18 @@ class _ChatInputBarState extends State<ChatInputBar> {
                               key: const ValueKey('send_btn'),
                               onPressed: (widget.isConnected && !_sending && hasContent) ? _handleSend : null,
                               icon: _sending
-                                  ? const SizedBox(
+                                  ? SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: HermesTheme.onPrimary),
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: context.hermes.onPrimary),
                                     )
                                   : const Icon(Icons.arrow_upward_rounded, size: 18),
                               tooltip: '发送指令',
                               style: IconButton.styleFrom(
-                                backgroundColor: HermesTheme.primary,
-                                disabledBackgroundColor: HermesTheme.surfaceLight,
-                                foregroundColor: HermesTheme.onPrimary,
-                                disabledForegroundColor: HermesTheme.textDim,
+                                backgroundColor: context.hermes.primary,
+                                disabledBackgroundColor: context.hermes.surfaceLight,
+                                foregroundColor: context.hermes.onPrimary,
+                                disabledForegroundColor: context.hermes.textDim,
                                 minimumSize: const Size(36, 36),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               ),
