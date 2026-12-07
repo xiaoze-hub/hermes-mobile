@@ -1,7 +1,7 @@
 {
-  "version": "1.8.1",
-  "buildNumber": 23,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.8.1/hermes-mobile.apk",
-  "sha256": "b4423fde4bd0b7e07051961c3e3e70bf60ba325e89491c11dc498b8c6d8bda62",
-  "notes": "全应用切换为暖石深色，统一聊天、侧栏、设置和弹窗配色。\n单会话自动隐藏标签栏，关闭模型选择器后保留阅读位置。\n支持会话内搜索正文和附件名，点击结果跳到原消息。\n消息按日期分组，长回复支持目录和章节跳转，代码块可切换自动换行。"
+  "version": "1.9.0",
+  "buildNumber": 24,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.9.0/hermes-mobile.apk",
+  "sha256": "b0fc2c5876b0820d13d11951b5706abaac039e42a65d26554a905a3243d261b5",
+  "notes": "设置新增暖白浅色和跟随系统，默认使用暖石深色，并记住外观选择。\n聊天、模型选择、弹窗、全屏代码和终端输出适配两套配色。\n切换外观时保留当前聊天和输入草稿。"
 }
