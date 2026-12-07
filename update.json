@@ -1,7 +1,7 @@
 {
-  "version": "1.10.0",
-  "buildNumber": 25,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.10.0/hermes-mobile.apk",
-  "sha256": "ba99cb262999757f6901512cc61b43ffac87656944c93470e880c6eab75ac682",
-  "notes": "精简聊天页，点模型名直接打开模型列表。空白页示例可先填入草稿，断线后可重试。\n手机端为回复正文留出更多空间，工具调用和思考过程合并查看，失败与审批仍单独提示。\n设置首屏集中外观、网关、通知和检查更新；终端、计划任务、项目看板和用量统一从工作区进入。"
+  "version": "1.10.1",
+  "buildNumber": 26,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.10.1/hermes-mobile.apk",
+  "sha256": "35d79bd9ddd281e057c52c340241bb2087955265bce2707045a41a0a3390c15d",
+  "notes": "修复 JPG、PNG 等图片上传成功后被误报为「网关未确认附件」的问题。\n图片随消息按网关附件格式提交；确认消息未发送时，重试会保留附件。"
 }
