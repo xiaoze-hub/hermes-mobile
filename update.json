@@ -1,7 +1,7 @@
 {
-  "version": "1.9.0",
-  "buildNumber": 24,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.9.0/hermes-mobile.apk",
-  "sha256": "b0fc2c5876b0820d13d11951b5706abaac039e42a65d26554a905a3243d261b5",
-  "notes": "设置新增暖白浅色和跟随系统，默认使用暖石深色，并记住外观选择。\n聊天、模型选择、弹窗、全屏代码和终端输出适配两套配色。\n切换外观时保留当前聊天和输入草稿。"
+  "version": "1.10.0",
+  "buildNumber": 25,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.10.0/hermes-mobile.apk",
+  "sha256": "ba99cb262999757f6901512cc61b43ffac87656944c93470e880c6eab75ac682",
+  "notes": "精简聊天页，点模型名直接打开模型列表。空白页示例可先填入草稿，断线后可重试。\n手机端为回复正文留出更多空间，工具调用和思考过程合并查看，失败与审批仍单独提示。\n设置首屏集中外观、网关、通知和检查更新；终端、计划任务、项目看板和用量统一从工作区进入。"
 }
