@@ -1,7 +1,7 @@
 {
-  "version": "1.11.0",
-  "buildNumber": 27,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.11.0/hermes-mobile.apk",
-  "sha256": "688878d29f877bc9669bd696209c18afa9c32baa53f555cc724a176548029061",
-  "notes": "修复新版网关拒收缺少提交 ID 的消息；送达待确认时可以同步状态。\n未发送附件保存在本机，重开会话可继续编辑；长对话可回到上次阅读的消息。\n应用内更新支持暂停和断点续传，完成后仍会校验安装包。"
+  "version": "1.11.1",
+  "buildNumber": 28,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.11.1/hermes-mobile.apk",
+  "sha256": "5b7e70dd2e51a76a69d2d5e72d6cff1e573f8583d57a105191b48f6403dadb1c",
+  "notes": "兼容旧版 Hermes 网关发送图片。收到网关明确拒绝新版字段后，应用会改用兼容格式；超时或断线时不会自动重发。\n消息旁会显示可用的网关错误码或失败原因。"
 }
