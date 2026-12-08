@@ -17,20 +17,48 @@ enum ConnectionStatus {
 }
 
 class ChatSendException implements Exception {
-  const ChatSendException({required this.safeToRetry, this.rejection});
+  const ChatSendException({
+    required this.safeToRetry,
+    this.rejection,
+    this.diagnostic,
+  });
 
   final bool safeToRetry;
   final String? rejection;
+  final String? diagnostic;
 
   @override
   String toString() =>
-      rejection ?? (safeToRetry ? '消息未送达' : '送达状态待确认');
+      rejection ?? diagnostic ?? (safeToRetry ? '消息未送达' : '送达状态待确认');
 }
 
 class _GatewayRpcError implements Exception {
   const _GatewayRpcError(this.payload);
 
   final Object? payload;
+
+  bool get rejectsModernSubmitFields {
+    final error = payload;
+    if (error is! Map || error['code'] != 4000) return false;
+    final message = error['message'];
+    return message is String && RegExp(
+      r'^invalid params for prompt\.submit: (submission_id|attachments)(?:\.\d+)?: Extra inputs are not permitted',
+      caseSensitive: false,
+    ).hasMatch(message);
+  }
+
+  String get submissionDiagnostic {
+    final error = payload;
+    final code = error is Map ? error['code'] : null;
+    final data = error is Map ? error['data'] : null;
+    final reason = data is Map ? data['reason'] : null;
+    final safeReason = reason is String && RegExp(r'^[a-z_]{1,48}$').hasMatch(reason)
+        ? ' · $reason'
+        : '';
+    return code is int
+        ? '网关返回错误 $code$safeReason'
+        : '网关返回了无法识别的错误';
+  }
 
   String? get submissionRejection {
     final error = payload;
@@ -41,7 +69,8 @@ class _GatewayRpcError implements Exception {
       'invalid_params' || 'submission_id_required' => '网关拒绝了消息参数',
       'permission_denied' => '当前会话没有发送权限',
       'session_not_found' => '网关找不到当前会话',
-      _ when error['code'] == -32602 => '网关拒绝了消息参数',
+      _ when error['code'] == -32602 || error['code'] == 4000 =>
+        '网关拒绝了消息参数',
       _ => null,
     };
   }
@@ -73,6 +102,8 @@ class HermesGatewayService {
   int _rpcId = 0;
   final Map<int, String> _rpcMethods = {};
   final Map<int, Completer<dynamic>> _rpcPending = {};
+  final _stagedImagePaths = <String, Set<String>>{};
+  bool _usesLegacySubmit = false;
 
   ConnectionStatus _connectionStatus = ConnectionStatus.disconnected;
   final _statusController = StreamController<ConnectionStatus>.broadcast();
@@ -181,7 +212,21 @@ class HermesGatewayService {
       throw StateError('会话连接已变化，请重试');
     }
     final runtimeId = _runtimeSessionIds[sessionId] ?? sessionId;
-    return _requestRpc(method, {'session_id': runtimeId, ...params});
+    final result = await _requestRpc(method, {'session_id': runtimeId, ...params});
+    if (generation != _connectionGeneration || _resumingSessionId != sessionId) {
+      throw StateError('会话连接已变化，请重试');
+    }
+    if (method != 'file.attach' && result is Map && result['attached'] == true) {
+      final paths = _stagedImagePaths.putIfAbsent(sessionId, () => <String>{});
+      if (method == 'image.attach_bytes' && result['path'] is String) {
+        paths.add(result['path'] as String);
+      } else if (method == 'pdf.attach' && result['pages'] is List) {
+        for (final page in result['pages'] as List) {
+          if (page is Map && page['path'] is String) paths.add(page['path'] as String);
+        }
+      }
+    }
+    return result;
   }
 
   Future<Map<String, dynamic>> sessionContext(String sessionId) async {
@@ -724,14 +769,38 @@ class HermesGatewayService {
           throw StateError('无法恢复会话');
         }
         final runtimeId = _runtimeSessionIds[sessionId] ?? sessionId;
-        submitted = true;
-        await _requestRpc('prompt.submit', {
-          'session_id': runtimeId,
-          'submission_id': const Uuid().v4(),
-          'text': text,
-          if (images.isNotEmpty)
-            'attachments': images.map((image) => image.toJson()).toList(),
-        });
+        final baseParams = {'session_id': runtimeId, 'text': text};
+        final queued = _stagedImagePaths[sessionId] ?? const <String>{};
+        final expected = images.map((image) => image.path).toSet();
+        final canUseLegacy = queued.length == expected.length &&
+            queued.containsAll(expected);
+        const restage = '图片上传状态已变化，请重新添加图片后发送';
+
+        if (_usesLegacySubmit) {
+          if (!canUseLegacy) {
+            throw const ChatSendException(safeToRetry: false, rejection: restage);
+          }
+          submitted = true;
+          await _requestRpc('prompt.submit', baseParams);
+        } else {
+          submitted = true;
+          try {
+            await _requestRpc('prompt.submit', {
+              ...baseParams,
+              'submission_id': const Uuid().v4(),
+              if (images.isNotEmpty)
+                'attachments': images.map((image) => image.toJson()).toList(),
+            });
+          } on _GatewayRpcError catch (error) {
+            if (!error.rejectsModernSubmitFields) rethrow;
+            if (!canUseLegacy || !isConnected() || _resumingSessionId != sessionId) {
+              throw const ChatSendException(safeToRetry: false, rejection: restage);
+            }
+            _usesLegacySubmit = true;
+            await _requestRpc('prompt.submit', baseParams);
+          }
+        }
+        _stagedImagePaths.remove(sessionId);
       } else {
         if (images.isNotEmpty) throw StateError('当前网关不支持图片附件');
         final payload = {
@@ -744,11 +813,16 @@ class HermesGatewayService {
         _wsChannel!.sink.add(jsonEncode(payload));
       }
       _freshSessionIds.remove(sessionId);
+    } on ChatSendException {
+      rethrow;
     } catch (error) {
-      final rejection = error is _GatewayRpcError ? error.submissionRejection : null;
+      final rpcError = error is _GatewayRpcError ? error : null;
+      final rejection = rpcError?.submissionRejection;
       throw ChatSendException(
         safeToRetry: !submitted || rejection != null,
         rejection: rejection,
+        diagnostic: rpcError?.submissionDiagnostic ??
+            (error is TimeoutException && submitted ? '网关未在规定时间内确认' : null),
       );
     }
   }
@@ -794,6 +868,8 @@ class HermesGatewayService {
 
   void _invalidateConnection() {
     _connectionGeneration++;
+    _usesLegacySubmit = false;
+    _stagedImagePaths.clear();
     _connectedAt = null;
     for (final pending in _rpcPending.values) {
       if (!pending.isCompleted) pending.completeError(StateError('连接已关闭'));

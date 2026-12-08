@@ -236,6 +236,73 @@ void main() {
     });
   });
 
+  test('a legacy gateway consumes the staged image after one schema downgrade',
+      () async {
+    final submissions = <Map>[];
+    var queued = false;
+    var receivedImage = false;
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add(jsonEncode({
+        'jsonrpc': '2.0',
+        'method': 'event',
+        'params': {'type': 'gateway.ready', 'payload': {}},
+      }));
+      socket.listen((data) {
+        final frame = jsonDecode(data as String) as Map;
+        final params = frame['params'] as Map;
+        final response = {'jsonrpc': '2.0', 'id': frame['id']};
+        switch (frame['method']) {
+          case 'session.resume':
+            response['result'] = {'running': false};
+          case 'image.attach_bytes':
+            queued = true;
+            response['result'] = {
+              'attached': true,
+              'path': '/gateway/uploads/photo.jpg',
+              'mime': 'image/jpeg',
+            };
+          case 'prompt.submit':
+            submissions.add(params);
+            if (params.containsKey('submission_id') || params.containsKey('attachments')) {
+              response['error'] = {
+                'code': 4000,
+                'message': 'invalid params for prompt.submit: submission_id: '
+                    'Extra inputs are not permitted — the client and the Hermes backend are out of sync',
+              };
+            } else {
+              if (queued) receivedImage = true;
+              queued = false;
+              response['result'] = {'accepted': true};
+            }
+          default:
+            return;
+        }
+        socket.add(jsonEncode(response));
+      });
+    });
+    await service.connectWebSocket('session-1');
+    final receipt = await service.attachImage(
+      sessionId: 'session-1', name: 'photo.jpg', base64: '/9g=',
+    );
+    final image = ChatImageAttachment.tryParse(receipt)!;
+    await service.sendMessage(sessionId: 'session-1', text: '发图', images: [image]);
+    expect(receivedImage, isTrue);
+    expect(submissions, hasLength(2));
+    expect(submissions.first['attachments'], [image.toJson()]);
+    expect(submissions.last, {'session_id': 'session-1', 'text': '发图'});
+    await service.sendMessage(sessionId: 'session-1', text: '再发文字');
+    expect(submissions, hasLength(3));
+    expect(submissions.last, {'session_id': 'session-1', 'text': '再发文字'});
+    await expectLater(
+      service.sendMessage(sessionId: 'session-1', text: '旧图片', images: [image]),
+      throwsA(isA<ChatSendException>()
+          .having((error) => error.safeToRetry, 'safeToRetry', false)
+          .having((error) => error.rejection, 'reason', contains('重新添加图片'))),
+    );
+    expect(submissions, hasLength(3));
+  });
+
   test('a gateway parameter rejection is a confirmed failed send', () async {
     server.listen((request) async {
       final socket = await WebSocketTransformer.upgrade(request);

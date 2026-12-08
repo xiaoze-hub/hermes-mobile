@@ -1669,6 +1669,7 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() {
       message.delivery = ChatDelivery.sending;
       message.retryText = null;
+      message.deliveryDiagnostic = null;
       message.retryImages = const [];
       _lastSentPromptChars = text.length;
       if (!local.contains(message)) local.add(message);
@@ -1693,7 +1694,12 @@ class _ChatScreenState extends State<ChatScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(rejection)));
       }
       final safe = error is ChatSendException && error.safeToRetry;
-      message.delivery = safe ? ChatDelivery.notSent : ChatDelivery.unconfirmed;
+      message.delivery = safe || rejection != null
+          ? ChatDelivery.notSent
+          : ChatDelivery.unconfirmed;
+      message.deliveryDiagnostic = error is ChatSendException
+          ? error.diagnostic ?? error.rejection
+          : null;
       message.retryText = safe ? text : null;
       message.retryImages = safe ? images : const [];
       if (scope == _storageScope && _activeSession?.id == sessionId && placeholder != null) {
@@ -1905,6 +1911,8 @@ class _ChatScreenState extends State<ChatScreen> {
             onPressed: _connectionStatus == ConnectionStatus.connected ? () => _retryMessage(message) : null,
             child: const Text('重试'),
           ),
+        if (message.deliveryDiagnostic case final String diagnostic)
+          Text(diagnostic, style: TextStyle(fontSize: 12, color: context.hermes.textMuted)),
         if (message.delivery == ChatDelivery.unconfirmed)
           TextButton(
             onPressed: () => _checkMessageDelivery(message),

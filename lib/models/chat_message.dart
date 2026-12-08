@@ -298,6 +298,7 @@ class ChatMessage {
   final DateTime? createdAt;
   ChatDelivery? delivery;
   String? retryText;
+  String? deliveryDiagnostic;
   List<ChatImageAttachment> retryImages;
 
   ChatMessage({
@@ -311,6 +312,7 @@ class ChatMessage {
     this.createdAt,
     this.delivery,
     this.retryText,
+    this.deliveryDiagnostic,
     this.retryImages = const [],
   })  : attachments = List.unmodifiable(attachments),
         toolCalls = toolCalls ?? [];
@@ -471,6 +473,7 @@ class ChatMessage {
         'toolCalls': toolCalls.map((t) => t.toJson()).toList(),
         'timestamp': createdAt?.toUtc().toIso8601String(),
         if (delivery != null) 'delivery': delivery!.name,
+        if (deliveryDiagnostic != null) 'deliveryDiagnostic': deliveryDiagnostic,
         if (delivery == ChatDelivery.notSent) 'retryText': retryText,
         if (delivery == ChatDelivery.notSent && retryImages.isNotEmpty)
           'retryImages': retryImages.map((image) => image.toJson()).toList(),
@@ -508,6 +511,7 @@ class ChatMessage {
       createdAt: parseHermesTimestamp(map['timestamp']),
       delivery: delivery == ChatDelivery.sending ? ChatDelivery.unconfirmed : delivery,
       retryText: delivery == ChatDelivery.notSent ? map['retryText']?.toString() : null,
+      deliveryDiagnostic: map['deliveryDiagnostic'] as String?,
       retryImages: delivery == ChatDelivery.notSent && retryImages is List
           ? retryImages
               .map(ChatImageAttachment.tryParse)
