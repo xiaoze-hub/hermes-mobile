@@ -1,26 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme.dart';
+import '../../models/chat_picked_file.dart';
 import '../hermes_sheet.dart';
 import 'slash_command_palette.dart';
 import 'markdown_code_builder.dart';
-
-class ChatPickedFile {
-  final String name;
-  final Uint8List bytes;
-  const ChatPickedFile({required this.name, required this.bytes});
-  String get extension =>
-      name.contains('.') ? name.split('.').last.toLowerCase() : '';
-
-  String? get imageMime => switch (extension) {
-        'jpg' || 'jpeg' => 'image/jpeg',
-        'png' => 'image/png',
-        'gif' => 'image/gif',
-        'webp' => 'image/webp',
-        'heic' => 'image/heic',
-        _ => null,
-      };
-}
 
 class ChatInputBar extends StatefulWidget {
   final Future<bool> Function(String text, List<ChatPickedFile> attachments) onSend;
@@ -236,6 +220,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
       if (result != null && mounted) {
         final name = result['name']?.toString() ?? 'IMG_${DateTime.now().millisecondsSinceEpoch}.jpg';
         final bytes = result['bytes'] as Uint8List;
+        final total = _attachments.fold<int>(bytes.length, (sum, file) => sum + file.bytes.length);
+        if (_attachments.length >= 5 || bytes.length > 15 * 1024 * 1024 ||
+            total > 30 * 1024 * 1024) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('最多添加 5 个文件，单个不超过 15 MB，总计不超过 30 MB'),
+          ));
+          return;
+        }
         final file = ChatPickedFile(name: name, bytes: bytes);
         setState(() {
           _attachments.add(file);

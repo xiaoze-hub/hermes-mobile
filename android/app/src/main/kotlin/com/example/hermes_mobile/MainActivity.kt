@@ -196,6 +196,7 @@ class MainActivity: FlutterActivity(), TextToSpeech.OnInitListener {
                 "isSpeaking" -> {
                     result.success(tts?.isSpeaking ?: false)
                 }
+                "getDraftDirectory" -> result.success(noBackupFilesDir.absolutePath)
                 "getAppUpdateInfo" -> {
                     ioExecutor.execute {
                         try {

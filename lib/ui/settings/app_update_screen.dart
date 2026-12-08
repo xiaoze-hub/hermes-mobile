@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme.dart';
 import '../../models/app_update_manifest.dart';
+import '../../services/app_update_download.dart';
 
 class AppUpdateScreen extends StatefulWidget {
   const AppUpdateScreen({super.key});
@@ -45,6 +45,8 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   double? _progress;
   bool _checking = false;
   bool _downloading = false;
+  bool _paused = false;
+  CancelToken? _downloadCancellation;
   bool _installPermissionRequired = false;
   String _activeSourceLabel = '官方源';
 
@@ -138,6 +140,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
 
   @override
   void dispose() {
+    _downloadCancellation?.cancel();
     _dio.close(force: true);
     super.dispose();
   }
@@ -145,8 +148,11 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   Future<void> _download() async {
     final release = _release;
     if (release == null || _downloading) return;
+    final cancellation = CancelToken();
+    _downloadCancellation = cancellation;
     setState(() {
       _downloading = true;
+      _paused = false;
       _error = null;
       _progress = 0;
     });
@@ -168,49 +174,22 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
         rawApkUrl,
       ];
 
-      bool downloadSuccess = false;
-      Object? lastDownloadError;
-
-      for (final candidate in downloadCandidates) {
-        try {
-          await _dio.download(
-            candidate,
-            path,
-            deleteOnError: true,
-            options: Options(
-              sendTimeout: const Duration(seconds: 8),
-              receiveTimeout: const Duration(minutes: 5),
-            ),
-            onReceiveProgress: (received, total) {
-              if (mounted) {
-                setState(() => _progress = total > 0 ? received / total : null);
-              }
-            },
-          );
-          final file = File(path);
-          if (await file.exists()) {
-            final actual = (await sha256.bind(file.openRead()).first).toString();
-            if (actual == release['_sha256']) {
-              downloadSuccess = true;
-              break;
-            } else {
-              await file.delete();
-              final expectedShort = (release['_sha256'] as String?)?.substring(0, 8) ?? '未知';
-              final actualShort = actual.length >= 8 ? actual.substring(0, 8) : actual;
-              lastDownloadError = '安装包哈希校验不一致(期望:$expectedShort, 实际:$actualShort)';
-            }
+      final file = await AppUpdateDownload(_dio).download(
+        destination: File(path),
+        digest: release['_sha256'] as String,
+        sources: downloadCandidates,
+        cancelToken: cancellation,
+        onProgress: (received, total) {
+          if (mounted) {
+            setState(() => _progress = total != null && total > 0
+                ? (received / total).clamp(0.0, 1.0)
+                : null);
           }
-        } catch (e) {
-          lastDownloadError = e;
-        }
-      }
-
-      if (!downloadSuccess) {
-        throw StateError('安装包校验失败或所有下载镜像均超时：$lastDownloadError');
-      }
+        },
+      );
 
       if (!mounted) return;
-      setState(() => _apkPath = path);
+      setState(() => _apkPath = file.path);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('下载完成，SHA-256 完整性校验通过！'),
@@ -218,8 +197,14 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
         ),
       );
     } catch (error) {
-      if (mounted) setState(() => _error = _friendlyError(error));
+      if (mounted) {
+        setState(() {
+          _paused = cancellation.isCancelled;
+          if (!_paused) _error = _friendlyError(error);
+        });
+      }
     } finally {
+      _downloadCancellation = null;
       if (mounted) setState(() => _downloading = false);
     }
   }
@@ -427,8 +412,12 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _progress == null ? '正在高速同步 APK...' : '正在下载 ${(100 * _progress!).round()}%',
+                      _progress == null ? '正在下载更新包…' : '正在下载 ${(100 * _progress!).round()}%',
                       style: TextStyle(fontSize: 11, color: context.hermes.textMuted, fontFamily: 'monospace'),
+                    ),
+                    TextButton(
+                      onPressed: () => _downloadCancellation?.cancel(),
+                      child: const Text('暂停下载'),
                     ),
                   ],
 
@@ -449,7 +438,8 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                       FilledButton.icon(
                         onPressed: _download,
                         icon: const Icon(Icons.download_rounded, size: 16),
-                        label: const Text('高速下载新版更新包', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                        label: Text(_paused || _error != null ? '继续下载' : '下载更新',
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                         style: FilledButton.styleFrom(
                           backgroundColor: context.hermes.primary,
                           minimumSize: const Size.fromHeight(40),

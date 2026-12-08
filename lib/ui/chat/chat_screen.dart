@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, ScrollDirection;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import '../../core/storage.dart';
+import '../../core/draft_attachment_store.dart';
+import '../../models/chat_picked_file.dart';
 import '../../core/theme.dart';
 import '../../models/chat_message.dart';
 import '../../models/session.dart';
@@ -48,6 +52,9 @@ class _ChatScreenState extends State<ChatScreen> {
   var _scrollController = AutoScrollController(keepScrollOffset: false);
   AutoScrollController? _searchJumpController;
   final HermesStorage _storage = HermesStorage();
+  final _attachmentStore = DraftAttachmentStore();
+  int _readingInteraction = 0;
+  bool _userScrolled = false;
 
   late String _storageScope = _currentGatewayScope;
 
@@ -284,6 +291,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _switchSession(HermesSession session) {
     final previousId = _activeSession?.id;
     if (previousId != null && previousId != session.id) {
+      if (_userScrolled) _saveReadingPosition();
       if (!_followLatest && _scrollController.hasClients) {
         _readingPositions[previousId] = (
           offset: _scrollController.offset,
@@ -302,6 +310,8 @@ class _ChatScreenState extends State<ChatScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => previousController.dispose());
     }
     _streamBuffer.clear();
+    _readingInteraction++;
+    _userScrolled = false;
     setState(() {
       _activeSession = session;
       if (!_openTabs.any((t) => t.id == session.id)) {
@@ -339,23 +349,113 @@ class _ChatScreenState extends State<ChatScreen> {
     _storage.saveLastSessionId(_storageScope, session.id);
     _storage.saveOpenTabSessionIds(_storageScope, _openTabs.map((t) => t.id).toList());
     widget.gatewayService.connectWebSocket(session.id);
-    _loadSessionHistory(session.id);
-
-    // 加载会话草稿
+    final history = _loadSessionHistory(session.id);
+    if (reading == null) {
+      unawaited(_restoreReadingPosition(_storageScope, session.id, history));
+    }
     if (!_loadedDrafts.contains(session.id)) {
-      final scope = _storageScope;
-      _storage.loadDraft(scope, session.id).then((draft) {
-        if (mounted && scope == _storageScope &&
-            _activeSession?.id == session.id &&
-            !_loadedDrafts.contains(session.id)) {
-          setState(() {
-            _loadedDrafts.add(session.id);
-            if (draft != null && draft.isNotEmpty) {
-              _drafts[session.id] = draft;
-            }
-          });
+      unawaited(_loadDraft(_storageScope, session.id));
+    }
+  }
+
+  Future<void> _loadDraft(String scope, String sessionId) async {
+    final text = _storage.loadDraft(scope, sessionId).catchError((_) => null);
+    var attachments = const <ChatPickedFile>[];
+    var attachmentError = false;
+    try {
+      attachments = await _attachmentStore.load(scope, sessionId);
+    } catch (_) {
+      attachmentError = true;
+    }
+    final draft = await text;
+    if (!mounted || scope != _storageScope ||
+        _activeSession?.id != sessionId || _loadedDrafts.contains(sessionId)) return;
+    setState(() {
+      _loadedDrafts.add(sessionId);
+      if (draft != null && draft.isNotEmpty) _drafts[sessionId] = draft;
+      _draftAttachments[sessionId] = attachments;
+    });
+    if (attachmentError) _attachmentStorageNotice('无法恢复附件草稿');
+  }
+
+  void _attachmentStorageNotice(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _saveDraftAttachments(String scope, String sessionId, List<ChatPickedFile> files) {
+    if (scope == _storageScope) _draftAttachments[sessionId] = files;
+    unawaited(_attachmentStore.save(scope, sessionId, files).catchError((_) {
+      if (mounted && scope == _storageScope && _activeSession?.id == sessionId) {
+        _attachmentStorageNotice('附件草稿保存失败，当前会话仍可发送');
+      }
+    }));
+  }
+
+  String _readingKey(ChatMessage message) {
+    final time = message.createdAt;
+    if (time == null) return 'id:${message.id}';
+    return sha256.convert(utf8.encode(jsonEncode([
+      message.role.name, time.toUtc().toIso8601String(), message.content,
+    ]))).toString();
+  }
+
+  void _saveReadingPosition() {
+    final sessionId = _activeSession?.id;
+    final controller = _scrollController;
+    if (sessionId == null || !controller.hasClients || _loadingHistory) return;
+    String? key;
+    if (!_followLatest) {
+      var distance = double.infinity;
+      for (final entry in controller.tagMap.entries) {
+        if (entry.key >= _messages.length) continue;
+        final message = _messages[_messages.length - 1 - entry.key];
+        final render = entry.value.context.findRenderObject();
+        if (message.isStreaming || render == null || !render.attached) continue;
+        final viewport = RenderAbstractViewport.maybeOf(render);
+        if (viewport == null) continue;
+        final offset = viewport.getOffsetToReveal(render, .5).offset;
+        final delta = (offset - controller.offset).abs();
+        if (delta < distance) {
+          distance = delta;
+          key = _readingKey(message);
         }
-      });
+      }
+      if (key == null) return;
+    }
+    unawaited(_storage.saveReadingAnchor(_storageScope, sessionId, key, _historyOffset)
+        .catchError((_) {}));
+  }
+
+  Future<void> _restoreReadingPosition(
+    String scope, String sessionId, Future<bool> history,
+  ) async {
+    final interaction = _readingInteraction;
+    bool isCurrent() => mounted && _storageScope == scope &&
+        _activeSession?.id == sessionId && _readingInteraction == interaction;
+    final anchor = await _storage.loadReadingAnchor(scope, sessionId).catchError((_) => null);
+    final synced = await history;
+    if (anchor == null || !isCurrent() || _messages.isEmpty) return;
+    int locate() => _messages.lastIndexWhere((message) => _readingKey(message) == anchor.key);
+    var row = locate();
+    while (row < 0 && synced && isCurrent() && _hasOlder &&
+        _historyOffset <= anchor.depth && await _loadOlder(notifyFailure: false)) {
+      row = locate();
+    }
+    if (!isCurrent() || row < 0) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!isCurrent() || !_scrollController.hasClients) return;
+    row = locate();
+    if (row < 0) return;
+    final controller = _scrollController;
+    _searchJumpController = controller;
+    setState(() => _followLatest = false);
+    try {
+      await controller.scrollToIndex(
+        _messages.length - 1 - row,
+        preferPosition: AutoScrollPosition.middle,
+      );
+    } finally {
+      if (identical(_searchJumpController, controller)) _searchJumpController = null;
     }
   }
 
@@ -622,9 +722,14 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _confirmedInHistory(ChatMessage message, List<ChatMessage> history) {
     final sentAt = message.createdAt;
     if (sentAt == null || message.content.isEmpty) return false;
+    final attachmentText = message.attachments.isEmpty
+        ? null
+        : '${message.content}\n\n附件: ${message.attachments.join('、')}';
     return history.where((server) =>
         server.role == MessageRole.user &&
-        server.content == message.content &&
+        (server.content == message.content ||
+            server.content == attachmentText ||
+            (attachmentText != null && server.content.startsWith('$attachmentText\n\n'))) &&
         server.createdAt != null &&
         server.createdAt!.difference(sentAt).abs() <= const Duration(seconds: 30)
     ).length == 1;
@@ -795,6 +900,9 @@ class _ChatScreenState extends State<ChatScreen> {
         if (identical(_searchJumpController, controller)) {
           _searchJumpController = null;
         }
+      }
+      if (mounted && scope == _storageScope && _activeSession?.id == session) {
+        _saveReadingPosition();
       }
     }
   }
@@ -1509,6 +1617,19 @@ class _ChatScreenState extends State<ChatScreen> {
     return true;
   }
 
+  Future<void> _checkMessageDelivery(ChatMessage message) async {
+    final sessionId = _activeSession?.id;
+    final scope = _storageScope;
+    if (sessionId == null || message.delivery != ChatDelivery.unconfirmed) return;
+    final synced = await _loadSessionHistory(sessionId);
+    if (!mounted || scope != _storageScope || _activeSession?.id != sessionId) return;
+    if (!synced || (_localDelivery[sessionId]?.contains(message) ?? false)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(synced ? '当前仍无法确认送达' : '无法同步会话，请稍后再查')),
+      );
+    }
+  }
+
   Future<void> _retryMessage(ChatMessage message) async {
     final sessionId = _activeSession?.id;
     final text = message.retryText;
@@ -1566,6 +1687,11 @@ class _ChatScreenState extends State<ChatScreen> {
       message.delivery = ChatDelivery.sent;
       local.remove(message);
     } catch (error) {
+      final rejection = error is ChatSendException ? error.rejection : null;
+      if (rejection != null && mounted &&
+          scope == _storageScope && _activeSession?.id == sessionId) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(rejection)));
+      }
       final safe = error is ChatSendException && error.safeToRetry;
       message.delivery = safe ? ChatDelivery.notSent : ChatDelivery.unconfirmed;
       message.retryText = safe ? text : null;
@@ -1652,7 +1778,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _scrollToBottom({bool force = false}) {
     if (!force && !_followLatest) return;
-    if (force && !_followLatest) _setFollowLatest(true);
+    if (force && !_followLatest) {
+      _readingInteraction++;
+      _setFollowLatest(true);
+      _saveReadingPosition();
+    }
     final sessionId = _activeSession?.id;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1774,6 +1904,11 @@ class _ChatScreenState extends State<ChatScreen> {
           TextButton(
             onPressed: _connectionStatus == ConnectionStatus.connected ? () => _retryMessage(message) : null,
             child: const Text('重试'),
+          ),
+        if (message.delivery == ChatDelivery.unconfirmed)
+          TextButton(
+            onPressed: () => _checkMessageDelivery(message),
+            child: const Text('同步状态'),
           ),
         if (message.timeFormatted case final String time)
           Padding(
@@ -2534,12 +2669,29 @@ class _ChatScreenState extends State<ChatScreen> {
       );
     }
     if (_messages.isEmpty && !_hasOlder) return _buildEmptyWelcomeState();
-    return NotificationListener<UserScrollNotification>(
+    return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
-        if (!identical(_searchJumpController, _scrollController) &&
-            notification.depth == 0 &&
-            notification.metrics.axis == Axis.vertical) {
+        if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) return false;
+        if (notification is ScrollStartNotification && notification.dragDetails != null) {
+          _readingInteraction++;
+          _userScrolled = true;
+        }
+        if (identical(_searchJumpController, _scrollController)) return false;
+        if (notification is UserScrollNotification) {
+          if (notification.direction != ScrollDirection.idle && !_userScrolled) {
+            _readingInteraction++;
+            _userScrolled = true;
+          }
           _setFollowLatest(notification.metrics.extentBefore < 120);
+        } else if (notification is ScrollEndNotification && _userScrolled) {
+          _userScrolled = false;
+          final interaction = _readingInteraction;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || interaction != _readingInteraction ||
+                !_scrollController.hasClients) return;
+            _setFollowLatest(_scrollController.position.extentBefore < 120);
+            _saveReadingPosition();
+          });
         }
         return false;
       },
@@ -2612,6 +2764,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildConversation() {
     final sessionId = _activeSession?.id;
+    final scope = _storageScope;
     return ChatConversationLayout(
       messages: _buildMessages(),
       activity: _activeTasks.isEmpty && _approvals.isEmpty
@@ -2642,10 +2795,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (sessionId != null) _saveDraft(sessionId, value);
         },
         onDraftAttachmentsChanged: (files) {
-          final id = _activeSession?.id;
-          if (id != null) {
-            _draftAttachments[id] = files;
-          }
+          if (sessionId != null) _saveDraftAttachments(scope, sessionId, files);
         },
         onSend: _sendMessageWithAttachments,
         isStreaming: _isCurrentlyStreaming,

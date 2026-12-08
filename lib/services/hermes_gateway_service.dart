@@ -17,12 +17,37 @@ enum ConnectionStatus {
 }
 
 class ChatSendException implements Exception {
-  const ChatSendException({required this.safeToRetry});
+  const ChatSendException({required this.safeToRetry, this.rejection});
 
   final bool safeToRetry;
+  final String? rejection;
 
   @override
-  String toString() => safeToRetry ? '消息未送达' : '送达状态待确认';
+  String toString() =>
+      rejection ?? (safeToRetry ? '消息未送达' : '送达状态待确认');
+}
+
+class _GatewayRpcError implements Exception {
+  const _GatewayRpcError(this.payload);
+
+  final Object? payload;
+
+  String? get submissionRejection {
+    final error = payload;
+    if (error is! Map) return null;
+    final data = error['data'];
+    final reason = (data is Map ? data['reason'] : null) ?? error['message'];
+    return switch (reason) {
+      'invalid_params' || 'submission_id_required' => '网关拒绝了消息参数',
+      'permission_denied' => '当前会话没有发送权限',
+      'session_not_found' => '网关找不到当前会话',
+      _ when error['code'] == -32602 => '网关拒绝了消息参数',
+      _ => null,
+    };
+  }
+
+  @override
+  String toString() => 'Exception: $payload';
 }
 
 class HermesGatewayService {
@@ -502,7 +527,7 @@ class HermesGatewayService {
         final pending = _rpcPending.remove(id);
         if (pending != null) {
           if (frame['error'] != null) {
-            pending.completeError(Exception(frame['error'].toString()));
+            pending.completeError(_GatewayRpcError(frame['error']));
           } else {
             if (method == 'session.resume' && frame['result'] is Map) {
               final result = Map<String, dynamic>.from(frame['result'] as Map);
@@ -702,6 +727,7 @@ class HermesGatewayService {
         submitted = true;
         await _requestRpc('prompt.submit', {
           'session_id': runtimeId,
+          'submission_id': const Uuid().v4(),
           'text': text,
           if (images.isNotEmpty)
             'attachments': images.map((image) => image.toJson()).toList(),
@@ -718,8 +744,12 @@ class HermesGatewayService {
         _wsChannel!.sink.add(jsonEncode(payload));
       }
       _freshSessionIds.remove(sessionId);
-    } catch (_) {
-      throw ChatSendException(safeToRetry: !submitted);
+    } catch (error) {
+      final rejection = error is _GatewayRpcError ? error.submissionRejection : null;
+      throw ChatSendException(
+        safeToRetry: !submitted || rejection != null,
+        rejection: rejection,
+      );
     }
   }
 

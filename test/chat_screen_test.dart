@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_mobile/core/storage.dart';
+import 'package:hermes_mobile/core/draft_attachment_store.dart';
 import 'package:hermes_mobile/core/theme.dart';
 import 'package:hermes_mobile/main.dart';
 import 'package:hermes_mobile/models/chat_message.dart';
+import 'package:hermes_mobile/models/chat_picked_file.dart';
 import 'package:hermes_mobile/models/session.dart';
 import 'package:hermes_mobile/services/hermes_gateway_service.dart';
 import 'package:hermes_mobile/ui/chat/chat_screen.dart';
@@ -153,7 +156,11 @@ class _ChatGateway extends HermesGatewayService {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const filesChannel = MethodChannel('com.hermes.mobile/files');
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   setUp(() {
+    messenger.setMockMethodCallHandler(filesChannel, (_) async => null);
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
   });
@@ -324,6 +331,51 @@ void main() {
     expect(gateway.connectCount, connections + 1);
     expect(find.text('连接中断，正在重连'), findsNothing);
     expect(tester.widget<TextField>(input).controller!.text, '保留这条消息');
+  });
+
+  testWidgets('opening a session restores its attachment draft in the composer',
+      (tester) async {
+    final scope = gatewayStorageScope('https://example.test', '');
+    final root = (await tester.runAsync(() async {
+      final directory = await Directory.systemTemp.createTemp('hermes-chat-');
+      await DraftAttachmentStore(directory: directory).save(scope, 'one', [
+        ChatPickedFile(name: '草稿.txt', bytes: Uint8List.fromList([65])),
+      ]);
+      return directory;
+    }))!;
+    addTearDown(() => root.delete(recursive: true));
+    messenger.setMockMethodCallHandler(filesChannel,
+        (call) async => call.method == 'getDraftDirectory' ? root.path : null);
+    await HermesStorage().saveDraft(scope, 'one', '继续编辑');
+    await openChat(tester, historySize: 2);
+    final attachment = find.text('草稿.txt');
+    for (var i = 0; i < 20 && attachment.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+      await tester.pump();
+    }
+    expect(attachment, findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '继续编辑');
+  });
+
+  testWidgets('reopening the app restores the last reading position',
+      (tester) async {
+    await openChat(tester);
+    await tester.drag(messages, const Offset(0, 1020));
+    await tester.pumpAndSettle();
+    expect(find.text('返回最新'), findsOneWidget);
+    final offset = tester.widget<ListView>(messages).controller!.offset;
+    final scope = gatewayStorageScope('https://example.test', '');
+    expect(await HermesStorage().loadReadingAnchor(scope, 'one'), isNotNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await openChat(tester);
+    expect(find.text('返回最新'), findsOneWidget);
+    expect(tester.widget<ListView>(messages).controller!.offset,
+        closeTo(offset, 190));
+
+    await tester.tap(find.text('返回最新'));
+    await tester.pumpAndSettle();
+    expect(await HermesStorage().loadReadingAnchor(scope, 'one'), isNull);
   });
 
   testWidgets('switching tabs preserves a scrolled conversation',
@@ -543,6 +595,11 @@ void main() {
     expect(gateway.historyReads, greaterThan(reads));
     expect(find.text('送达待确认'), findsOneWidget);
     expect(find.text('重试'), findsNothing);
+    final readsBeforeSync = gateway.historyReads;
+    await tester.tap(find.text('同步状态'));
+    await tester.pumpAndSettle();
+    expect(gateway.historyReads, greaterThan(readsBeforeSync));
+    expect(gateway.sentCount, 2);
   });
 
   testWidgets(

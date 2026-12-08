@@ -169,7 +169,7 @@ void main() {
             ['text'],
         'hello');
   });
-  test('sends staged images as attachments on prompt.submit', () async {
+  test('submits staged images with the required submission ID', () async {
     final uploaded = Completer<Map>();
     final submitted = Completer<Map>();
     server.listen((request) async {
@@ -182,6 +182,15 @@ void main() {
       socket.listen((data) {
         final frame = jsonDecode(data as String) as Map;
         final method = frame['method'];
+        final params = frame['params'] as Map;
+        if (method == 'prompt.submit' && params['submission_id'] == null) {
+          socket.add(jsonEncode({
+            'jsonrpc': '2.0',
+            'id': frame['id'],
+            'error': {'code': 4001, 'message': 'invalid_params'},
+          }));
+          return;
+        }
         final result = switch (method) {
           'session.resume' => {'running': false, 'session_id': 'runtime'},
           'image.attach_bytes' => {
@@ -216,13 +225,48 @@ void main() {
       text: 'Check this screenshot',
       images: [attachment],
     );
-    expect(await submitted.future, {
+    final params = await submitted.future;
+    expect(params.remove('submission_id'), matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(params, {
       'session_id': 'runtime',
       'text': 'Check this screenshot',
       'attachments': [
         {'path': '/gateway/uploads/screenshot.jpg', 'mime': 'image/jpeg'},
       ],
     });
+  });
+
+  test('a gateway parameter rejection is a confirmed failed send', () async {
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add(jsonEncode({
+        'jsonrpc': '2.0',
+        'method': 'event',
+        'params': {'type': 'gateway.ready', 'payload': {}},
+      }));
+      socket.listen((data) {
+        final frame = jsonDecode(data as String) as Map;
+        socket.add(jsonEncode({
+          'jsonrpc': '2.0',
+          'id': frame['id'],
+          if (frame['method'] == 'session.resume')
+            'result': {'running': false}
+          else
+            'error': {
+              'code': 4001,
+              'message': 'invalid_params',
+              'data': {'reason': 'invalid_params'},
+            },
+        }));
+      });
+    });
+    await service.connectWebSocket('session-1');
+    await expectLater(
+      service.sendMessage(sessionId: 'session-1', text: 'hello'),
+      throwsA(isA<ChatSendException>()
+          .having((error) => error.safeToRetry, 'safeToRetry', true)
+          .having((error) => error.rejection, 'reason', '网关拒绝了消息参数')),
+    );
   });
 
   test('creates a first session through the JSON-RPC gateway', () async {

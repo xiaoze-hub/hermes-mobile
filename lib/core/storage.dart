@@ -113,6 +113,24 @@ class HermesStorage {
       ? _secureStorage.delete(key: 'hermes_draft_${scope}_$sessionId')
       : _secureStorage.write(key: 'hermes_draft_${scope}_$sessionId', value: text);
 
+  Future<({String key, int depth})?> loadReadingAnchor(String scope, String sessionId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final parts = prefs.getStringList('hermes_reading_${scope}_$sessionId');
+    if (parts == null || parts.length != 2) return null;
+    final depth = int.tryParse(parts[1]);
+    return depth == null || depth < 0 ? null : (key: parts[0], depth: depth);
+  }
+
+  Future<void> saveReadingAnchor(String scope, String sessionId, String? key, int depth) async {
+    final prefs = await SharedPreferences.getInstance();
+    final preference = 'hermes_reading_${scope}_$sessionId';
+    if (key == null) {
+      await prefs.remove(preference);
+    } else {
+      await prefs.setStringList(preference, [key, '$depth']);
+    }
+  }
+
   // --- 会话置顶 ---
   Future<Set<String>> getPinnedSessionIds() async {
     final prefs = await SharedPreferences.getInstance();
