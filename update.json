@@ -1,7 +1,7 @@
 {
-  "version": "1.11.1",
-  "buildNumber": 28,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.11.1/hermes-mobile.apk",
-  "sha256": "5b7e70dd2e51a76a69d2d5e72d6cff1e573f8583d57a105191b48f6403dadb1c",
-  "notes": "兼容旧版 Hermes 网关发送图片。收到网关明确拒绝新版字段后，应用会改用兼容格式；超时或断线时不会自动重发。\n消息旁会显示可用的网关错误码或失败原因。"
+  "version": "1.11.2",
+  "buildNumber": 29,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.11.2/hermes-mobile.apk",
+  "sha256": "1f2051f08715bca8298de5e46ec6a16d60e047a79d889ef1694ad4fa401bc8ea",
+  "notes": "同一轮回复的工具调用和思考过程归入一个「执行过程」，聊天中不再为每次工具调用单独显示一行和时间。\n点开摘要可查看各项输出；工具失败仍会在聊天中提示。"
 }
