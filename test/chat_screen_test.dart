@@ -24,10 +24,11 @@ import 'package:hermes_mobile/ui/settings/agent_workspace_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _ChatGateway extends HermesGatewayService {
-  _ChatGateway(this.historySize)
+  _ChatGateway(this.historySize, {this.history})
       : super(serverUrl: 'https://example.test', token: '');
 
   final int historySize;
+  final List<Map<String, dynamic>>? history;
 
   final _status = StreamController<ConnectionStatus>.broadcast();
   final events = StreamController<Map<String, dynamic>>.broadcast();
@@ -85,6 +86,10 @@ class _ChatGateway extends HermesGatewayService {
     int offset = 0,
   }) async {
     historyReads++;
+    if (history case final List<Map<String, dynamic>> rows) {
+      final end = (rows.length - offset).clamp(0, rows.length);
+      return rows.sublist((end - limit).clamp(0, end), end);
+    }
     final end = (historySize - offset).clamp(0, historySize);
     final start = (end - limit).clamp(0, end);
     return List.generate(end - start, (row) {
@@ -169,13 +174,14 @@ void main() {
       find.byWidgetPredicate((widget) => widget is ListView && widget.reverse);
 
   Future<_ChatGateway> openChat(WidgetTester tester,
-      {double width = 400, double textScale = 1, int historySize = 38}) async {
+      {double width = 400, double textScale = 1, int historySize = 38,
+        List<Map<String, dynamic>>? history}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 840);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
-    final gateway = _ChatGateway(historySize);
+    final gateway = _ChatGateway(historySize, history: history);
     addTearDown(gateway.dispose);
     await tester.pumpWidget(MaterialApp(
       theme: HermesTheme.darkTheme,
@@ -486,6 +492,55 @@ void main() {
     expect(find.text('切换执行模型'), findsNothing);
     expect(tester.widget<ListView>(messages).controller!.offset,
         closeTo(offset, 1));
+  });
+
+  testWidgets('tool-only history rows share one summary and no timestamp rows',
+      (tester) async {
+    final gateway = await openChat(tester, history: [
+      {'id': 'user', 'role': 'user', 'content': '帮我检查'},
+      {
+        'id': 'call-a', 'role': 'assistant', 'timestamp': 1760200001,
+        'tool_calls': [{'id': 'a', 'name': 'read_first'}],
+      },
+      {
+        'id': 'result-a', 'role': 'tool', 'tool_call_id': 'a',
+        'content': 'first result',
+      },
+      {
+        'id': 'call-b', 'role': 'assistant', 'timestamp': 1760200005,
+        'thinking': '还有一次检查',
+        'tool_calls': [{'id': 'b', 'name': 'read_second'}],
+      },
+      {
+        'id': 'result-b', 'role': 'tool', 'tool_call_id': 'b',
+        'content': 'second result', 'is_error': true,
+      },
+    ]);
+    final notice = find.text('执行过程 · 2 项工具调用');
+    expect(notice, findsOneWidget);
+    expect(find.byType(ReplyActivity), findsOneWidget);
+    expect(find.text('执行过程 · 1 项工具调用'), findsNothing);
+    expect(find.byWidgetPredicate((widget) => widget is Text &&
+        (widget.data ?? '').startsWith('10-11 ')), findsNothing);
+    expect(find.text('1 项工具执行失败'), findsOneWidget);
+    await tester.tap(notice);
+    await tester.pumpAndSettle();
+    final details = tester.widgetList<ToolCard>(find.byType(ToolCard)).toList();
+    expect(details.map((card) => card.toolCall.result), ['first result', 'second result']);
+    expect(find.text('还有一次检查'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭执行过程'));
+    await tester.pumpAndSettle();
+
+    gateway.events.add({
+      'type': 'resume_snapshot', 'chat_session_id': 'one',
+      'inflight': {'assistant': '检查结果'},
+    });
+    await tester.pump();
+    gateway.events.add({'type': 'done', 'chat_session_id': 'one'});
+    await tester.pumpAndSettle();
+    expect(find.text('检查结果', findRichText: true), findsOneWidget);
+    expect(notice, findsOneWidget);
+    expect(find.byType(ReplyActivity), findsOneWidget);
   });
 
   testWidgets('answer precedes tool summary and code actions stage a draft',

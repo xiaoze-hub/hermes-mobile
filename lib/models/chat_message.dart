@@ -394,8 +394,10 @@ class ChatMessage {
     if (raw['tool_calls'] is List) {
       for (final tc in raw['tool_calls']) {
         if (tc is Map) {
-          final id = tc['id']?.toString() ??
-              DateTime.now().millisecondsSinceEpoch.toString();
+          final rawId = tc['id']?.toString().trim() ?? '';
+          final id = rawId.isNotEmpty
+              ? rawId
+              : 'tool-${raw['id'] ?? DateTime.now().microsecondsSinceEpoch}-${toolCalls.length}';
           String name = '';
           String args = '';
           if (tc['function'] is Map) {
@@ -425,7 +427,7 @@ class ChatMessage {
       toolCalls.add(ToolCallInfo(
         id: raw['tool_call_id']?.toString() ??
             raw['id']?.toString() ??
-            'tool_result',
+            'tool-result-${DateTime.now().microsecondsSinceEpoch}',
         name: raw['name']?.toString() ?? 'tool_output',
         arguments: '',
         result: content,

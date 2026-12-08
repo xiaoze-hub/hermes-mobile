@@ -22,6 +22,7 @@ import 'chat_reply_reader.dart';
 import 'chat_search_sheet.dart';
 import 'chat_conversation_layout.dart';
 import 'chat_stream_buffer.dart';
+import 'chat_timeline.dart';
 import 'chat_input_bar.dart';
 import 'tool_card.dart';
 import 'active_tasks_banner.dart';
@@ -405,10 +406,11 @@ class _ChatScreenState extends State<ChatScreen> {
     if (sessionId == null || !controller.hasClients || _loadingHistory) return;
     String? key;
     if (!_followLatest) {
+      final timeline = buildChatTimeline(_messages);
       var distance = double.infinity;
       for (final entry in controller.tagMap.entries) {
-        if (entry.key >= _messages.length) continue;
-        final message = _messages[_messages.length - 1 - entry.key];
+        if (entry.key >= timeline.length) continue;
+        final message = timeline[timeline.length - 1 - entry.key].message;
         final render = entry.value.context.findRenderObject();
         if (message.isStreaming || render == null || !render.attached) continue;
         final viewport = RenderAbstractViewport.maybeOf(render);
@@ -435,23 +437,29 @@ class _ChatScreenState extends State<ChatScreen> {
     final anchor = await _storage.loadReadingAnchor(scope, sessionId).catchError((_) => null);
     final synced = await history;
     if (anchor == null || !isCurrent() || _messages.isEmpty) return;
-    int locate() => _messages.lastIndexWhere((message) => _readingKey(message) == anchor.key);
-    var row = locate();
-    while (row < 0 && synced && isCurrent() && _hasOlder &&
-        _historyOffset <= anchor.depth && await _loadOlder(notifyFailure: false)) {
-      row = locate();
+    int? locate() {
+      final timeline = buildChatTimeline(_messages);
+      final row = timeline.lastIndexWhere((entry) =>
+          _readingKey(entry.message) == anchor.key ||
+          entry.hiddenMessages.any((message) => _readingKey(message) == anchor.key));
+      return row < 0 ? null : timeline.length - 1 - row;
     }
-    if (!isCurrent() || row < 0) return;
+    var index = locate();
+    while (index == null && synced && isCurrent() && _hasOlder &&
+        _historyOffset <= anchor.depth && await _loadOlder(notifyFailure: false)) {
+      index = locate();
+    }
+    if (!isCurrent() || index == null) return;
     await WidgetsBinding.instance.endOfFrame;
     if (!isCurrent() || !_scrollController.hasClients) return;
-    row = locate();
-    if (row < 0) return;
+    index = locate();
+    if (index == null) return;
     final controller = _scrollController;
     _searchJumpController = controller;
     setState(() => _followLatest = false);
     try {
       await controller.scrollToIndex(
-        _messages.length - 1 - row,
+        index,
         preferPosition: AutoScrollPosition.middle,
       );
     } finally {
@@ -887,13 +895,14 @@ class _ChatScreenState extends State<ChatScreen> {
         _activeSession?.id != session ||
         !_scrollController.hasClients) return;
 
-    final row = _messages.indexOf(selected);
+    final timeline = buildChatTimeline(_messages);
+    final row = timeline.indexWhere((entry) => identical(entry.message, selected));
     if (row >= 0) {
       final controller = _scrollController;
       _searchJumpController = controller;
       try {
         await controller.scrollToIndex(
-          _messages.length - 1 - row,
+          timeline.length - 1 - row,
           preferPosition: AutoScrollPosition.middle,
         );
       } finally {
@@ -2481,10 +2490,12 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildMessage(BuildContext context, ChatMessage msg,
-      {required bool isLatest}) {
+  Widget _buildMessage(BuildContext context, ChatTimelineEntry entry) {
+    final msg = entry.message;
     final isUser = msg.role == MessageRole.user;
-    final canRegenerate = !isUser && isLatest;
+    final canRegenerate = !isUser && identical(msg, _messages.lastOrNull);
+    final hasBody = msg.content.trim().isNotEmpty || msg.attachments.isNotEmpty;
+    final hasActivity = entry.calls.isNotEmpty || entry.thinking.isNotEmpty;
     final showAvatar = !isUser && MediaQuery.sizeOf(context).width >= 600;
     return RepaintBoundary(
       key: ObjectKey(msg),
@@ -2518,9 +2529,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
                   // 气泡卡片
-                  if (msg.content.isNotEmpty ||
-                      msg.attachments.isNotEmpty ||
-                      (msg.isStreaming && !isUser))
+                  if (hasBody || (msg.isStreaming && !isUser && !hasActivity))
                     GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onLongPressStart:
@@ -2621,10 +2630,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                     ),
-                  if (!isUser &&
-                      (msg.toolCalls.isNotEmpty || msg.thinking.isNotEmpty))
-                    ReplyActivity(calls: msg.toolCalls, thinking: msg.thinking),
-                  if (!msg.isStreaming)
+                  if (hasActivity)
+                    ReplyActivity(calls: entry.calls, thinking: entry.thinking),
+                  if (!msg.isStreaming && (hasBody || msg.delivery != null))
                     _buildMessageActions(msg, canRegenerate: canRegenerate),
                 ],
               ),
@@ -2676,7 +2684,12 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
     }
-    if (_messages.isEmpty && !_hasOlder) return _buildEmptyWelcomeState();
+    final timeline = buildChatTimeline(_messages);
+    if (timeline.isEmpty && !_hasOlder) return _buildEmptyWelcomeState();
+    final indices = {
+      for (var row = 0; row < timeline.length; row++)
+        timeline[row].message: timeline.length - 1 - row,
+    };
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) return false;
@@ -2709,14 +2722,13 @@ class _ChatScreenState extends State<ChatScreen> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         reverse: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        itemCount: _messages.length + (_hasOlder ? 1 : 0),
+        itemCount: timeline.length + (_hasOlder ? 1 : 0),
         findChildIndexCallback: (key) {
           if (key is! ObjectKey || key.value is! ChatMessage) return null;
-          final row = _messages.indexOf(key.value as ChatMessage);
-          return row < 0 ? null : _messages.length - 1 - row;
+          return indices[key.value];
         },
         itemBuilder: (context, index) {
-          if (index == _messages.length) {
+          if (index == timeline.length) {
             return Center(
               child: TextButton.icon(
                 onPressed: _loadingOlder ? null : _loadOlder,
@@ -2730,10 +2742,11 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             );
           }
-          final messageIndex = _messages.length - 1 - index;
-          final message = _messages[messageIndex];
+          final messageIndex = timeline.length - 1 - index;
+          final entry = timeline[messageIndex];
+          final message = entry.message;
           final previous =
-              messageIndex == 0 ? null : _messages[messageIndex - 1];
+              messageIndex == 0 ? null : timeline[messageIndex - 1].message;
           final dateLabel = _dateLabel(message, previous);
           return AutoScrollTag(
             key: ObjectKey(message),
@@ -2760,7 +2773,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         : null,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: _buildMessage(context, message, isLatest: index == 0),
+                  child: _buildMessage(context, entry),
                 ),
               ],
             ),
