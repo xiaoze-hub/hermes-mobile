@@ -1,7 +1,7 @@
 {
-  "version": "1.10.1",
-  "buildNumber": 26,
-  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.10.1/hermes-mobile.apk",
-  "sha256": "35d79bd9ddd281e057c52c340241bb2087955265bce2707045a41a0a3390c15d",
-  "notes": "修复 JPG、PNG 等图片上传成功后被误报为「网关未确认附件」的问题。\n图片随消息按网关附件格式提交；确认消息未发送时，重试会保留附件。"
+  "version": "1.11.0",
+  "buildNumber": 27,
+  "apkUrl": "https://github.com/xiaoze-hub/hermes-mobile/releases/download/v1.11.0/hermes-mobile.apk",
+  "sha256": "688878d29f877bc9669bd696209c18afa9c32baa53f555cc724a176548029061",
+  "notes": "修复新版网关拒收缺少提交 ID 的消息；送达待确认时可以同步状态。\n未发送附件保存在本机，重开会话可继续编辑；长对话可回到上次阅读的消息。\n应用内更新支持暂停和断点续传，完成后仍会校验安装包。"
 }
